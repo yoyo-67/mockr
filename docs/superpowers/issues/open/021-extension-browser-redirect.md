@@ -11,21 +11,37 @@ Selected mechanism: **`chrome.declarativeNetRequest`** with **dynamic rules**. S
 
 ## Acceptance criteria
 
-### Rule shape (storage + UI model)
+### Storage + UI model — profiles + rules
 
-- [ ] One rule object: `{ id: number; source: string; target: string; enabled: boolean }`.
-  - `source`: a URL match pattern accepted by declarativeNetRequest's `urlFilter` (e.g., `||api.real.com/`, `https://api.real.com/v1/*`). Path stripping rules: full match, the redirected request preserves path + query.
-  - `target`: mockr base URL (e.g., `http://localhost:4000`). Defaults to the panel's existing `serverUrl` setting on rule creation.
-  - `id`: small integer (1..N), used as the declarativeNetRequest rule id; reused on edit.
-- [ ] Persisted to `chrome.storage.local.mockrRedirects` as `{ rules: Rule[]; nextId: number }`.
+- [ ] Rule object: `{ id: number; source: string; target: string; enabled: boolean }`.
+  - `source`: URL match pattern accepted by declarativeNetRequest's `urlFilter` (e.g., `||api.real.com/`, `https://api.real.com/v1/*`).
+  - `target`: mockr base URL (e.g., `http://localhost:4000`). Defaults to the panel's existing `serverUrl` setting.
+  - `id`: small integer used as the dNR rule id; reused on edit.
+- [ ] Profile object: `{ id: string; name: string; rules: Rule[]; appOrigin?: string }`.
+  - `name`: user-facing label ("App A", "Internal admin").
+  - `appOrigin` (optional): a single origin like `http://localhost:5173`. When the inspected page navigates to this origin, the profile auto-activates. Empty / missing = manual switch only.
+- [ ] Top-level store: `{ profiles: Profile[]; activeProfileId: string | null }`.
+  - `activeProfileId === null` → dNR rule set is empty, traffic flows to real API normally.
+  - At any moment, at most one profile is active. Switching = clear all dNR rules and install the new profile's enabled rules in a single `updateDynamicRules` call.
+- [ ] Persisted to `chrome.storage.local.mockrRedirectProfiles`.
 
 ### Redirects tab
 
 - [ ] New tab "Redirects" added alongside Recording / Mocked / Sessions in `App.tsx`.
-- [ ] List rows: enabled checkbox, `source` input, `target` input, delete button.
-- [ ] "+ Add redirect" pre-fills `target` with current `serverUrl`.
-- [ ] Edits debounced — no save-on-blur loss; explicit Save button per row when dirty (mirrors Mocked tab pattern).
-- [ ] Empty state hint: "Redirect API requests from any page to your mockr server. The app code stays unchanged."
+- [ ] Top strip: profile selector dropdown (`Active: [App A ▾] / None`), "+ New profile" button, rename + delete profile actions.
+- [ ] When a profile has `appOrigin` set, render a small badge next to its name in the dropdown ("auto on localhost:5173").
+- [ ] Rule list scoped to the active profile (or empty state if `activeProfileId === null`).
+- [ ] Each row: enabled checkbox, `source` input, `target` input, delete button. Save-on-Enter, explicit Save button when dirty (mirror Mocked tab).
+- [ ] "+ Add redirect" pre-fills `target` with current panel `serverUrl`.
+- [ ] Profile-edit modal/inline form for `name` and `appOrigin`.
+- [ ] Empty state (no profiles): "Redirect API requests from any page to your mockr server. Create a profile per app."
+- [ ] "Disable all" button — sets `activeProfileId = null` and clears dNR rules in one click.
+
+### Auto-activate on tab origin
+
+- [ ] On `chrome.devtools.network.onNavigated` (or panel mount), read inspected page origin via `chrome.devtools.inspectedWindow.eval('location.origin')`.
+- [ ] If any profile's `appOrigin` matches and `activeProfileId !== thatProfile.id`, auto-switch to it. User's explicit dropdown change always wins for the rest of the session — track a `userOverride: boolean` flag in memory (not persisted) so we don't fight the user.
+- [ ] If multiple profiles share the same `appOrigin`, first-by-creation-order wins; surface a warning in the panel.
 
 ### declarativeNetRequest wiring
 
@@ -55,5 +71,6 @@ Nothing. 017 (groups) is independent.
 - **Cookies**: cookies marked `Secure; SameSite=None; Domain=api.real.com` will not transmit to `localhost:4000`. Document this gotcha; don't try to rewrite.
 - **Hosts blast radius**: 020 narrowed permissions; this widens them again. Acceptable — the feature requires it. Worth noting in the install screen if/when we publish to the Chrome Web Store.
 - **Conflicting rules**: declarativeNetRequest applies highest-priority rule first. We default `priority: 1` for all user rules; if two match, we pick first-by-id. If conflict UX becomes a real problem, surface a warning in the panel.
-- **Per-tab scoping**: out of scope. Rules apply globally. If users ask for "only this tab", we add `tabIds` later via session rules.
+- **Per-tab scoping**: out of scope at the dNR rule level. Profiles + auto-activate-by-origin handles the multi-app case adequately. If users explicitly ask for "this tab only" (e.g., two windows on the same origin doing different things), revisit with `tabIds` via session rules.
+- **Stacking profiles**: deferred. Single active profile only. Most teams have one app per session. Add stacking later if asked — will need conflict-resolution UX (which profile's rule wins on overlap).
 - **declarativeNetRequest debugging**: `chrome.declarativeNetRequest.getMatchedRules` exists for testing. Add a small "Last 10 redirects" debug strip if junior reports rules not firing.
