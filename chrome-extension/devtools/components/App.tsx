@@ -7,9 +7,10 @@ import { Toolbar } from './Toolbar.js';
 import { EntriesTable } from './EntriesTable.js';
 import { MockedTab } from './MockedTab.js';
 import { SessionsTab } from './SessionsTab.js';
+import { RedirectsTab } from './RedirectsTab.js';
 import { DEFAULT_FILTER, FILTER_CATEGORIES, type FilterCategory } from '../../shared/recording-filter.js';
 
-const TABS = ['Recording', 'Mocked', 'Sessions'] as const;
+const TABS = ['Recording', 'Mocked', 'Sessions', 'Redirects'] as const;
 
 export function App() {
   const [serverUrl, setServerUrl] = useState('http://localhost:4000');
@@ -184,6 +185,10 @@ export function App() {
           recordingFilter={recordingFilter}
           onToggleCategory={handleToggleCategory}
         />
+      )}
+
+      {activeTab === 'Redirects' && (
+        <RedirectsTab defaultTarget={serverUrl} />
       )}
     </div>
   );

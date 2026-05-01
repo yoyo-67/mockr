@@ -1328,7 +1328,7 @@ var require_react_dom_development = __commonJS({
         return dispatcher;
       }
       "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(Error());
-      var React5 = require_react(), Internals = {
+      var React6 = require_react(), Internals = {
         d: {
           f: noop,
           r: function() {
@@ -1346,7 +1346,7 @@ var require_react_dom_development = __commonJS({
         },
         p: 0,
         findDOMNode: null
-      }, REACT_PORTAL_TYPE = Symbol.for("react.portal"), ReactSharedInternals = React5.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
+      }, REACT_PORTAL_TYPE = Symbol.for("react.portal"), ReactSharedInternals = React6.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
       "function" === typeof Map && null != Map.prototype && "function" === typeof Map.prototype.forEach && "function" === typeof Set && null != Set.prototype && "function" === typeof Set.prototype.clear && "function" === typeof Set.prototype.forEach || console.error(
         "React depends on Map and Set built-in types. Make sure that you load a polyfill in older browsers. https://reactjs.org/link/react-polyfills"
       );
@@ -2881,7 +2881,7 @@ var require_react_dom_client_development = __commonJS({
         "number" === type && getActiveElement(node.ownerDocument) === node || node.defaultValue === "" + value || (node.defaultValue = "" + value);
       }
       function validateOptionProps(element, props) {
-        null == props.value && ("object" === typeof props.children && null !== props.children ? React5.Children.forEach(props.children, function(child) {
+        null == props.value && ("object" === typeof props.children && null !== props.children ? React6.Children.forEach(props.children, function(child) {
           null == child || "string" === typeof child || "number" === typeof child || "bigint" === typeof child || didWarnInvalidChild || (didWarnInvalidChild = true, console.error(
             "Cannot infer the option value of complex children. Pass a `value` prop or use a plain string as children to <option>."
           ));
@@ -18513,14 +18513,14 @@ var require_react_dom_client_development = __commonJS({
         ));
       }
       "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(Error());
-      var Scheduler = require_scheduler(), React5 = require_react(), ReactDOM = require_react_dom(), assign = Object.assign, REACT_LEGACY_ELEMENT_TYPE = Symbol.for("react.element"), REACT_ELEMENT_TYPE = Symbol.for("react.transitional.element"), REACT_PORTAL_TYPE = Symbol.for("react.portal"), REACT_FRAGMENT_TYPE = Symbol.for("react.fragment"), REACT_STRICT_MODE_TYPE = Symbol.for("react.strict_mode"), REACT_PROFILER_TYPE = Symbol.for("react.profiler"), REACT_CONSUMER_TYPE = Symbol.for("react.consumer"), REACT_CONTEXT_TYPE = Symbol.for("react.context"), REACT_FORWARD_REF_TYPE = Symbol.for("react.forward_ref"), REACT_SUSPENSE_TYPE = Symbol.for("react.suspense"), REACT_SUSPENSE_LIST_TYPE = Symbol.for("react.suspense_list"), REACT_MEMO_TYPE = Symbol.for("react.memo"), REACT_LAZY_TYPE = Symbol.for("react.lazy");
+      var Scheduler = require_scheduler(), React6 = require_react(), ReactDOM = require_react_dom(), assign = Object.assign, REACT_LEGACY_ELEMENT_TYPE = Symbol.for("react.element"), REACT_ELEMENT_TYPE = Symbol.for("react.transitional.element"), REACT_PORTAL_TYPE = Symbol.for("react.portal"), REACT_FRAGMENT_TYPE = Symbol.for("react.fragment"), REACT_STRICT_MODE_TYPE = Symbol.for("react.strict_mode"), REACT_PROFILER_TYPE = Symbol.for("react.profiler"), REACT_CONSUMER_TYPE = Symbol.for("react.consumer"), REACT_CONTEXT_TYPE = Symbol.for("react.context"), REACT_FORWARD_REF_TYPE = Symbol.for("react.forward_ref"), REACT_SUSPENSE_TYPE = Symbol.for("react.suspense"), REACT_SUSPENSE_LIST_TYPE = Symbol.for("react.suspense_list"), REACT_MEMO_TYPE = Symbol.for("react.memo"), REACT_LAZY_TYPE = Symbol.for("react.lazy");
       Symbol.for("react.scope");
       var REACT_ACTIVITY_TYPE = Symbol.for("react.activity");
       Symbol.for("react.legacy_hidden");
       Symbol.for("react.tracing_marker");
       var REACT_MEMO_CACHE_SENTINEL = Symbol.for("react.memo_cache_sentinel");
       Symbol.for("react.view_transition");
-      var MAYBE_ITERATOR_SYMBOL = Symbol.iterator, REACT_CLIENT_REFERENCE = Symbol.for("react.client.reference"), isArrayImpl = Array.isArray, ReactSharedInternals = React5.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, ReactDOMSharedInternals = ReactDOM.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, NotPending = Object.freeze({
+      var MAYBE_ITERATOR_SYMBOL = Symbol.iterator, REACT_CLIENT_REFERENCE = Symbol.for("react.client.reference"), isArrayImpl = Array.isArray, ReactSharedInternals = React6.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, ReactDOMSharedInternals = ReactDOM.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, NotPending = Object.freeze({
         pending: false,
         data: null,
         method: null,
@@ -21308,7 +21308,7 @@ var require_react_dom_client_development = __commonJS({
         }
       };
       (function() {
-        var isomorphicReactPackageVersion = React5.version;
+        var isomorphicReactPackageVersion = React6.version;
         if ("19.2.4" !== isomorphicReactPackageVersion)
           throw Error(
             'Incompatible React versions: The "react" and "react-dom" packages must have the exact same version. Instead got:\n  - react:      ' + (isomorphicReactPackageVersion + "\n  - react-dom:  19.2.4\nLearn more: https://react.dev/warnings/version-mismatch")
@@ -21662,18 +21662,18 @@ var require_react_jsx_runtime_development = __commonJS({
       function isValidElement(object) {
         return "object" === typeof object && null !== object && object.$$typeof === REACT_ELEMENT_TYPE;
       }
-      var React5 = require_react(), REACT_ELEMENT_TYPE = Symbol.for("react.transitional.element"), REACT_PORTAL_TYPE = Symbol.for("react.portal"), REACT_FRAGMENT_TYPE = Symbol.for("react.fragment"), REACT_STRICT_MODE_TYPE = Symbol.for("react.strict_mode"), REACT_PROFILER_TYPE = Symbol.for("react.profiler"), REACT_CONSUMER_TYPE = Symbol.for("react.consumer"), REACT_CONTEXT_TYPE = Symbol.for("react.context"), REACT_FORWARD_REF_TYPE = Symbol.for("react.forward_ref"), REACT_SUSPENSE_TYPE = Symbol.for("react.suspense"), REACT_SUSPENSE_LIST_TYPE = Symbol.for("react.suspense_list"), REACT_MEMO_TYPE = Symbol.for("react.memo"), REACT_LAZY_TYPE = Symbol.for("react.lazy"), REACT_ACTIVITY_TYPE = Symbol.for("react.activity"), REACT_CLIENT_REFERENCE = Symbol.for("react.client.reference"), ReactSharedInternals = React5.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, hasOwnProperty = Object.prototype.hasOwnProperty, isArrayImpl = Array.isArray, createTask = console.createTask ? console.createTask : function() {
+      var React6 = require_react(), REACT_ELEMENT_TYPE = Symbol.for("react.transitional.element"), REACT_PORTAL_TYPE = Symbol.for("react.portal"), REACT_FRAGMENT_TYPE = Symbol.for("react.fragment"), REACT_STRICT_MODE_TYPE = Symbol.for("react.strict_mode"), REACT_PROFILER_TYPE = Symbol.for("react.profiler"), REACT_CONSUMER_TYPE = Symbol.for("react.consumer"), REACT_CONTEXT_TYPE = Symbol.for("react.context"), REACT_FORWARD_REF_TYPE = Symbol.for("react.forward_ref"), REACT_SUSPENSE_TYPE = Symbol.for("react.suspense"), REACT_SUSPENSE_LIST_TYPE = Symbol.for("react.suspense_list"), REACT_MEMO_TYPE = Symbol.for("react.memo"), REACT_LAZY_TYPE = Symbol.for("react.lazy"), REACT_ACTIVITY_TYPE = Symbol.for("react.activity"), REACT_CLIENT_REFERENCE = Symbol.for("react.client.reference"), ReactSharedInternals = React6.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, hasOwnProperty = Object.prototype.hasOwnProperty, isArrayImpl = Array.isArray, createTask = console.createTask ? console.createTask : function() {
         return null;
       };
-      React5 = {
+      React6 = {
         react_stack_bottom_frame: function(callStackForError) {
           return callStackForError();
         }
       };
       var specialPropKeyWarningShown;
       var didWarnAboutElementRef = {};
-      var unknownOwnerDebugStack = React5.react_stack_bottom_frame.bind(
-        React5,
+      var unknownOwnerDebugStack = React6.react_stack_bottom_frame.bind(
+        React6,
         UnknownOwner
       )();
       var unknownOwnerDebugTask = createTask(getTaskName(UnknownOwner));
@@ -21721,7 +21721,7 @@ var require_jsx_runtime = __commonJS({
 var import_client = __toESM(require_client(), 1);
 
 // devtools/components/App.tsx
-var import_react6 = __toESM(require_react(), 1);
+var import_react7 = __toESM(require_react(), 1);
 
 // shared/api.ts
 var MockrApi = class {
@@ -22968,17 +22968,390 @@ function SessionsTab({ api, recordingFilter, onToggleCategory }) {
   ] });
 }
 
-// devtools/components/App.tsx
+// devtools/components/RedirectsTab.tsx
+var import_react6 = __toESM(require_react(), 1);
+
+// shared/redirect-rules.ts
+function makeEmptyStore() {
+  return { profiles: [], activeProfileId: null, nextRuleId: 1 };
+}
+function escapeRegex(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+function ruleToDnr(rule) {
+  return {
+    id: rule.id,
+    priority: 1,
+    condition: {
+      regexFilter: "^" + escapeRegex(rule.source) + "(.*)$"
+    },
+    action: {
+      type: "redirect",
+      redirect: { regexSubstitution: rule.target + "\\1" }
+    }
+  };
+}
+function activeRules(store) {
+  if (!store.activeProfileId) return [];
+  const profile = store.profiles.find((p) => p.id === store.activeProfileId);
+  if (!profile) return [];
+  return profile.rules.filter((r) => r.enabled && r.source && r.target);
+}
+function isValidUrl(s) {
+  try {
+    new URL(s);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// devtools/components/RedirectsTab.tsx
 var import_jsx_runtime6 = __toESM(require_jsx_runtime(), 1);
-var TABS = ["Recording", "Mocked", "Sessions"];
+var STORAGE_KEY = "mockrRedirectProfiles";
+async function syncDnr(store) {
+  const existing = await chrome.declarativeNetRequest.getDynamicRules();
+  const removeRuleIds = existing.map((r) => r.id);
+  const addRules = activeRules(store).map(ruleToDnr);
+  await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds, addRules });
+}
+function newProfileId() {
+  return `p-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+function RedirectsTab({ defaultTarget }) {
+  const [store, setStore] = (0, import_react6.useState)(makeEmptyStore());
+  const [loaded, setLoaded] = (0, import_react6.useState)(false);
+  const [status, setStatus] = (0, import_react6.useState)("");
+  const [editingProfileName, setEditingProfileName] = (0, import_react6.useState)(false);
+  const [editingAppOrigin, setEditingAppOrigin] = (0, import_react6.useState)(false);
+  const userOverrideRef = (0, import_react6.useRef)(false);
+  (0, import_react6.useEffect)(() => {
+    chrome.storage.local.get(STORAGE_KEY, (r) => {
+      const stored = r[STORAGE_KEY];
+      setStore(stored ?? makeEmptyStore());
+      setLoaded(true);
+    });
+  }, []);
+  const persist = (0, import_react6.useCallback)((next) => {
+    setStore(next);
+    chrome.storage.local.set({ [STORAGE_KEY]: next });
+    syncDnr(next).catch((err) => setStatus(`dNR sync error: ${err.message}`));
+  }, []);
+  (0, import_react6.useEffect)(() => {
+    if (!loaded) return;
+    const onNavigated = () => {
+      if (userOverrideRef.current) return;
+      chrome.devtools.inspectedWindow.eval("location.origin", (originResult, isException) => {
+        if (isException || typeof originResult !== "string") return;
+        const match = store.profiles.find((p) => p.appOrigin === originResult);
+        if (match && store.activeProfileId !== match.id) {
+          persist({ ...store, activeProfileId: match.id });
+          setStatus(`Auto-activated "${match.name}" for ${originResult}`);
+        }
+      });
+    };
+    chrome.devtools.network.onNavigated.addListener(onNavigated);
+    onNavigated();
+    return () => chrome.devtools.network.onNavigated.removeListener(onNavigated);
+  }, [loaded, store, persist]);
+  const activeProfile = store.profiles.find((p) => p.id === store.activeProfileId) || null;
+  const handleSelectProfile = (id) => {
+    userOverrideRef.current = true;
+    persist({ ...store, activeProfileId: id });
+  };
+  const handleNewProfile = () => {
+    const profile = {
+      id: newProfileId(),
+      name: `Profile ${store.profiles.length + 1}`,
+      rules: []
+    };
+    persist({ ...store, profiles: [...store.profiles, profile], activeProfileId: profile.id });
+    userOverrideRef.current = true;
+  };
+  const handleDeleteProfile = () => {
+    if (!activeProfile) return;
+    const remaining = store.profiles.filter((p) => p.id !== activeProfile.id);
+    persist({ ...store, profiles: remaining, activeProfileId: null });
+  };
+  const handleRenameProfile = (name) => {
+    if (!activeProfile) return;
+    persist({
+      ...store,
+      profiles: store.profiles.map((p) => p.id === activeProfile.id ? { ...p, name } : p)
+    });
+  };
+  const handleSetAppOrigin = (origin) => {
+    if (!activeProfile) return;
+    const trimmed = origin.trim();
+    persist({
+      ...store,
+      profiles: store.profiles.map(
+        (p) => p.id === activeProfile.id ? { ...p, appOrigin: trimmed || void 0 } : p
+      )
+    });
+  };
+  const handleAddRule = () => {
+    if (!activeProfile) return;
+    const rule = {
+      id: store.nextRuleId,
+      source: "",
+      target: defaultTarget,
+      enabled: true
+    };
+    persist({
+      ...store,
+      nextRuleId: store.nextRuleId + 1,
+      profiles: store.profiles.map(
+        (p) => p.id === activeProfile.id ? { ...p, rules: [...p.rules, rule] } : p
+      )
+    });
+  };
+  const handleUpdateRule = (ruleId, patch) => {
+    if (!activeProfile) return;
+    persist({
+      ...store,
+      profiles: store.profiles.map(
+        (p) => p.id === activeProfile.id ? { ...p, rules: p.rules.map((r) => r.id === ruleId ? { ...r, ...patch } : r) } : p
+      )
+    });
+  };
+  const handleDeleteRule = (ruleId) => {
+    if (!activeProfile) return;
+    persist({
+      ...store,
+      profiles: store.profiles.map(
+        (p) => p.id === activeProfile.id ? { ...p, rules: p.rules.filter((r) => r.id !== ruleId) } : p
+      )
+    });
+  };
+  const handleDisableAll = () => {
+    userOverrideRef.current = true;
+    persist({ ...store, activeProfileId: null });
+  };
+  if (!loaded) return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "p-3 text-xs text-gray-400", children: "Loading\u2026" });
+  return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "flex flex-col flex-1 min-h-0 overflow-auto", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "flex items-center gap-2 px-3 py-2 border-b border-gray-200 bg-gray-50 flex-wrap", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "text-xs text-gray-500", children: "Active:" }),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
+        "select",
+        {
+          value: store.activeProfileId ?? "",
+          onChange: (e) => handleSelectProfile(e.target.value || null),
+          className: "text-xs px-2 py-1 border border-gray-300 rounded",
+          children: [
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("option", { value: "", children: "None" }),
+            store.profiles.map((p) => /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("option", { value: p.id, children: [
+              p.name,
+              p.appOrigin ? ` (auto on ${p.appOrigin})` : ""
+            ] }, p.id))
+          ]
+        }
+      ),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+        "button",
+        {
+          onClick: handleNewProfile,
+          className: "px-2.5 py-1 text-xs rounded bg-purple-600 text-white hover:bg-purple-700",
+          children: "+ New profile"
+        }
+      ),
+      activeProfile && /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+          "button",
+          {
+            onClick: () => setEditingProfileName((v) => !v),
+            className: "px-2 py-1 text-xs rounded border border-gray-300 text-gray-600 hover:bg-gray-100",
+            children: "Rename"
+          }
+        ),
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+          "button",
+          {
+            onClick: () => setEditingAppOrigin((v) => !v),
+            className: "px-2 py-1 text-xs rounded border border-gray-300 text-gray-600 hover:bg-gray-100",
+            title: "Auto-activate this profile when inspected page origin matches",
+            children: activeProfile.appOrigin ? `Auto: ${activeProfile.appOrigin}` : "Set auto-origin"
+          }
+        ),
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+          "button",
+          {
+            onClick: handleDeleteProfile,
+            className: "px-2 py-1 text-xs rounded border border-red-400 text-red-500 hover:bg-red-500 hover:text-white",
+            children: "Delete profile"
+          }
+        )
+      ] }),
+      store.activeProfileId && /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+        "button",
+        {
+          onClick: handleDisableAll,
+          className: "ml-auto px-2 py-1 text-xs rounded border border-gray-300 text-gray-500 hover:bg-gray-100",
+          title: "Clear all redirect rules immediately",
+          children: "Disable all"
+        }
+      ),
+      status && /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "text-[10px] text-gray-500 ml-2 truncate max-w-xs", children: status })
+    ] }),
+    editingProfileName && activeProfile && /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "flex items-center gap-2 px-3 py-2 bg-purple-50 border-b border-purple-200", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "text-xs text-purple-700", children: "Profile name:" }),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+        "input",
+        {
+          autoFocus: true,
+          type: "text",
+          value: activeProfile.name,
+          onChange: (e) => handleRenameProfile(e.target.value),
+          onKeyDown: (e) => {
+            if (e.key === "Enter" || e.key === "Escape") setEditingProfileName(false);
+          },
+          className: "text-xs px-2 py-1 border border-purple-300 rounded flex-1"
+        }
+      ),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+        "button",
+        {
+          onClick: () => setEditingProfileName(false),
+          className: "px-2 py-1 text-xs rounded bg-purple-600 text-white hover:bg-purple-700",
+          children: "Done"
+        }
+      )
+    ] }),
+    editingAppOrigin && activeProfile && /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "flex items-center gap-2 px-3 py-2 bg-purple-50 border-b border-purple-200", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "text-xs text-purple-700", children: "Auto-activate when inspected origin =" }),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+        "input",
+        {
+          autoFocus: true,
+          type: "text",
+          value: activeProfile.appOrigin ?? "",
+          onChange: (e) => handleSetAppOrigin(e.target.value),
+          onKeyDown: (e) => {
+            if (e.key === "Enter" || e.key === "Escape") setEditingAppOrigin(false);
+          },
+          placeholder: "e.g. http://localhost:5173",
+          className: "text-xs px-2 py-1 border border-purple-300 rounded flex-1"
+        }
+      ),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+        "button",
+        {
+          onClick: () => setEditingAppOrigin(false),
+          className: "px-2 py-1 text-xs rounded bg-purple-600 text-white hover:bg-purple-700",
+          children: "Done"
+        }
+      )
+    ] }),
+    !activeProfile ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "px-3 py-8 text-center text-xs text-gray-400", children: store.profiles.length === 0 ? "Redirect API requests from any page to your mockr server. Create a profile per app." : "No active profile. Pick one from the dropdown above." }) : activeProfile.rules.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "px-3 py-6 text-center text-xs text-gray-400", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("p", { className: "mb-2", children: [
+        'No rules in "',
+        activeProfile.name,
+        '" yet.'
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+        "button",
+        {
+          onClick: handleAddRule,
+          className: "px-2.5 py-1 text-xs rounded bg-purple-600 text-white hover:bg-purple-700",
+          children: "+ Add redirect"
+        }
+      )
+    ] }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("table", { className: "w-full border-collapse text-[11px]", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("thead", { className: "sticky top-0 bg-gray-50", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("tr", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("th", { className: "w-8 px-2 py-1.5" }),
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("th", { className: "px-3 py-1.5 text-left font-semibold text-gray-500 text-[10px]", children: "From" }),
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("th", { className: "px-3 py-1.5 text-left font-semibold text-gray-500 text-[10px]", children: "To" }),
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("th", { className: "w-16 px-2 py-1.5" })
+        ] }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("tbody", { children: activeProfile.rules.map((rule) => /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+          RuleRow,
+          {
+            rule,
+            onUpdate: (patch) => handleUpdateRule(rule.id, patch),
+            onDelete: () => handleDeleteRule(rule.id)
+          },
+          rule.id
+        )) })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "px-3 py-2 border-t border-gray-100", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+        "button",
+        {
+          onClick: handleAddRule,
+          className: "px-2.5 py-1 text-xs rounded border border-purple-600 text-purple-600 hover:bg-purple-600 hover:text-white",
+          children: "+ Add redirect"
+        }
+      ) })
+    ] })
+  ] });
+}
+function RuleRow({ rule, onUpdate, onDelete }) {
+  const [source, setSource] = (0, import_react6.useState)(rule.source);
+  const [target, setTarget] = (0, import_react6.useState)(rule.target);
+  const dirty = source !== rule.source || target !== rule.target;
+  const sourceValid = !source || isValidUrl(source);
+  const targetValid = !target || isValidUrl(target);
+  const save = () => {
+    if (!dirty) return;
+    if (!sourceValid || !targetValid) return;
+    onUpdate({ source: source.trim(), target: target.trim() });
+  };
+  return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("tr", { className: "border-b border-gray-50 hover:bg-gray-50", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("td", { className: "px-2 py-1 text-center", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+      "input",
+      {
+        type: "checkbox",
+        checked: rule.enabled,
+        onChange: (e) => onUpdate({ enabled: e.target.checked }),
+        className: "cursor-pointer"
+      }
+    ) }),
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("td", { className: "px-3 py-1", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+      "input",
+      {
+        type: "text",
+        value: source,
+        onChange: (e) => setSource(e.target.value),
+        onKeyDown: (e) => e.key === "Enter" && save(),
+        onBlur: save,
+        placeholder: "https://api.real.com",
+        className: `w-full text-[11px] font-mono px-1 py-0.5 border rounded bg-transparent focus:outline-none ${sourceValid ? "border-transparent hover:border-gray-200 focus:border-purple-600" : "border-red-400"}`
+      }
+    ) }),
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("td", { className: "px-3 py-1", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+      "input",
+      {
+        type: "text",
+        value: target,
+        onChange: (e) => setTarget(e.target.value),
+        onKeyDown: (e) => e.key === "Enter" && save(),
+        onBlur: save,
+        placeholder: "http://localhost:4000",
+        className: `w-full text-[11px] font-mono px-1 py-0.5 border rounded bg-transparent focus:outline-none ${targetValid ? "border-transparent hover:border-gray-200 focus:border-purple-600" : "border-red-400"}`
+      }
+    ) }),
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("td", { className: "px-2 py-1 text-center", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+      "button",
+      {
+        onClick: onDelete,
+        className: "px-1.5 py-0.5 text-[10px] rounded border border-red-400 text-red-500 hover:bg-red-500 hover:text-white",
+        children: "\xD7"
+      }
+    ) })
+  ] });
+}
+
+// devtools/components/App.tsx
+var import_jsx_runtime7 = __toESM(require_jsx_runtime(), 1);
+var TABS = ["Recording", "Mocked", "Sessions", "Redirects"];
 function App() {
-  const [serverUrl, setServerUrl] = (0, import_react6.useState)("http://localhost:4000");
-  const [editorScheme, setEditorScheme] = (0, import_react6.useState)("vscode");
-  const [activeTab, setActiveTab] = (0, import_react6.useState)("Recording");
-  const [mapLoading, setMapLoading] = (0, import_react6.useState)(false);
-  const [mapToast, setMapToast] = (0, import_react6.useState)(null);
-  const [recordingFilter, setRecordingFilter] = (0, import_react6.useState)(DEFAULT_FILTER);
-  const api = (0, import_react6.useMemo)(() => new MockrApi(serverUrl), [serverUrl]);
+  const [serverUrl, setServerUrl] = (0, import_react7.useState)("http://localhost:4000");
+  const [editorScheme, setEditorScheme] = (0, import_react7.useState)("vscode");
+  const [activeTab, setActiveTab] = (0, import_react7.useState)("Recording");
+  const [mapLoading, setMapLoading] = (0, import_react7.useState)(false);
+  const [mapToast, setMapToast] = (0, import_react7.useState)(null);
+  const [recordingFilter, setRecordingFilter] = (0, import_react7.useState)(DEFAULT_FILTER);
+  const api = (0, import_react7.useMemo)(() => new MockrApi(serverUrl), [serverUrl]);
   const store = useStore();
   const {
     entries,
@@ -23000,7 +23373,7 @@ function App() {
     clearSelection
   } = store;
   useRecorder(isRecording, entries, addEntry, clearEntries, preserveLogs, recordingFilter);
-  (0, import_react6.useState)(() => {
+  (0, import_react7.useState)(() => {
     chrome.storage.local.get(
       ["mockrServerUrl", "mockrEditorScheme", "mockrRecordingFilter"],
       (r) => {
@@ -23010,7 +23383,7 @@ function App() {
       }
     );
   });
-  const handleToggleCategory = (0, import_react6.useCallback)((cat) => {
+  const handleToggleCategory = (0, import_react7.useCallback)((cat) => {
     setRecordingFilter((prev) => {
       const next = { ...prev, [cat]: !prev[cat] };
       chrome.storage.local.set({ mockrRecordingFilter: next });
@@ -23019,22 +23392,22 @@ function App() {
       return next;
     });
   }, [api]);
-  const handleServerUrlChange = (0, import_react6.useCallback)((url) => {
+  const handleServerUrlChange = (0, import_react7.useCallback)((url) => {
     setServerUrl(url);
     chrome.storage.local.set({ mockrServerUrl: url });
   }, []);
-  const handleEditorSchemeChange = (0, import_react6.useCallback)((s) => {
+  const handleEditorSchemeChange = (0, import_react7.useCallback)((s) => {
     setEditorScheme(s);
     chrome.storage.local.set({ mockrEditorScheme: s });
   }, []);
-  const handleRecord = (0, import_react6.useCallback)(() => {
+  const handleRecord = (0, import_react7.useCallback)(() => {
     clearEntries();
     setIsRecording(true);
   }, [clearEntries, setIsRecording]);
-  const handleStop = (0, import_react6.useCallback)(() => {
+  const handleStop = (0, import_react7.useCallback)(() => {
     setIsRecording(false);
   }, [setIsRecording]);
-  const handleMap = (0, import_react6.useCallback)(async () => {
+  const handleMap = (0, import_react7.useCallback)(async () => {
     if (selectedIds.size === 0) return;
     setMapLoading(true);
     setMapToast(null);
@@ -23064,9 +23437,9 @@ function App() {
     }
     setMapLoading(false);
   }, [selectedIds, entries, api, clearSelection]);
-  const totalSize = (0, import_react6.useMemo)(() => entries.reduce((s, e) => s + e.size, 0), [entries]);
-  return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "flex flex-col h-screen overflow-hidden text-xs font-sans", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+  const totalSize = (0, import_react7.useMemo)(() => entries.reduce((s, e) => s + e.size, 0), [entries]);
+  return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "flex flex-col h-screen overflow-hidden text-xs font-sans", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
       Header,
       {
         serverUrl,
@@ -23075,7 +23448,7 @@ function App() {
         onEditorSchemeChange: handleEditorSchemeChange
       }
     ),
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
       Toolbar,
       {
         isRecording,
@@ -23091,13 +23464,13 @@ function App() {
         mapLoading
       }
     ),
-    mapToast && /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
+    mapToast && /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(
       "div",
       {
         className: `flex items-center gap-2 px-3 py-1.5 text-xs border-b ${mapToast.kind === "ok" ? "bg-green-50 text-green-800 border-green-200" : "bg-red-50 text-red-800 border-red-200"}`,
         children: [
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "flex-1 break-all", children: mapToast.text }),
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { className: "flex-1 break-all", children: mapToast.text }),
+          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
             "button",
             {
               onClick: () => setMapToast(null),
@@ -23108,7 +23481,7 @@ function App() {
         ]
       }
     ),
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "flex border-b border-gray-200", children: TABS.map((tab) => /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { className: "flex border-b border-gray-200", children: TABS.map((tab) => /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
       "button",
       {
         onClick: () => setActiveTab(tab),
@@ -23117,7 +23490,7 @@ function App() {
       },
       tab
     )) }),
-    activeTab === "Recording" && /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+    activeTab === "Recording" && /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
       EntriesTable,
       {
         entries,
@@ -23133,22 +23506,23 @@ function App() {
         onExpand: setExpandedId
       }
     ),
-    activeTab === "Mocked" && /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(MockedTab, { api, editorScheme }),
-    activeTab === "Sessions" && /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+    activeTab === "Mocked" && /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(MockedTab, { api, editorScheme }),
+    activeTab === "Sessions" && /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
       SessionsTab,
       {
         api,
         recordingFilter,
         onToggleCategory: handleToggleCategory
       }
-    )
+    ),
+    activeTab === "Redirects" && /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(RedirectsTab, { defaultTarget: serverUrl })
   ] });
 }
 
 // devtools/panel.tsx
-var import_jsx_runtime7 = __toESM(require_jsx_runtime(), 1);
+var import_jsx_runtime8 = __toESM(require_jsx_runtime(), 1);
 var root = (0, import_client.createRoot)(document.getElementById("root"));
-root.render(/* @__PURE__ */ (0, import_jsx_runtime7.jsx)(App, {}));
+root.render(/* @__PURE__ */ (0, import_jsx_runtime8.jsx)(App, {}));
 /*! Bundled license information:
 
 scheduler/cjs/scheduler.development.js:

@@ -1,11 +1,16 @@
 {
   "manifest_version": 3,
   "name": "mockr - Record & Map",
-  "version": "0.2.0",
-  "description": "Record network traffic and map responses to mockr endpoints",
+  "version": "0.3.0",
+  "description": "Record network traffic, map responses, and redirect APIs to mockr",
   "permissions": [
     "storage",
-    "unlimitedStorage"
+    "unlimitedStorage",
+    "declarativeNetRequest",
+    "declarativeNetRequestWithHostAccess"
+  ],
+  "host_permissions": [
+    "<all_urls>"
   ],
   "devtools_page": "devtools/devtools.html",
   "icons": {
