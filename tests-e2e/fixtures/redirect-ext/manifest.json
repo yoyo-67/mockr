@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "mockr-redirect-e2e",
+  "version": "0.0.1",
+  "description": "Test-only fixture: installs a single dNR redirect rule via the production redirect-rules.ts code path.",
+  "permissions": [
+    "storage",
+    "declarativeNetRequest",
+    "declarativeNetRequestWithHostAccess"
+  ],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "sw.js",
+    "type": "module"
+  }
+}

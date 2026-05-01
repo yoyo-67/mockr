@@ -22978,12 +22978,20 @@ function makeEmptyStore() {
 function escapeRegex(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
+var REDIRECT_RESOURCE_TYPES = [
+  "main_frame",
+  "sub_frame",
+  "xmlhttprequest",
+  "websocket",
+  "other"
+];
 function ruleToDnr(rule) {
   return {
     id: rule.id,
     priority: 1,
     condition: {
-      regexFilter: "^" + escapeRegex(rule.source) + "(.*)$"
+      regexFilter: "^" + escapeRegex(rule.source) + "(.*)$",
+      resourceTypes: REDIRECT_RESOURCE_TYPES
     },
     action: {
       type: "redirect",
@@ -23027,9 +23035,10 @@ function RedirectsTab({ defaultTarget }) {
   const userOverrideRef = (0, import_react6.useRef)(false);
   (0, import_react6.useEffect)(() => {
     chrome.storage.local.get(STORAGE_KEY, (r) => {
-      const stored = r[STORAGE_KEY];
-      setStore(stored ?? makeEmptyStore());
+      const stored = r[STORAGE_KEY] ?? makeEmptyStore();
+      setStore(stored);
       setLoaded(true);
+      syncDnr(stored).catch((err) => setStatus(`dNR sync error: ${err.message}`));
     });
   }, []);
   const persist = (0, import_react6.useCallback)((next) => {

@@ -36,9 +36,13 @@ export function RedirectsTab({ defaultTarget }: Props) {
 
   useEffect(() => {
     chrome.storage.local.get(STORAGE_KEY, (r: Record<string, RedirectStore>) => {
-      const stored = r[STORAGE_KEY];
-      setStore(stored ?? makeEmptyStore());
+      const stored = (r[STORAGE_KEY] ?? makeEmptyStore()) as RedirectStore;
+      setStore(stored);
       setLoaded(true);
+      // Reconcile dNR with the persisted store on mount. Dynamic rules
+      // normally survive across sessions, but extension reloads / installs
+      // can leave storage and dNR out of sync — re-push the active set.
+      syncDnr(stored).catch(err => setStatus(`dNR sync error: ${(err as Error).message}`));
     });
   }, []);
 

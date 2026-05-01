@@ -3,3 +3,6 @@ node_modules
 dist
 playground
 sessions
+tests-e2e/fixtures/redirect-ext/sw.js
+test-results
+playwright-report

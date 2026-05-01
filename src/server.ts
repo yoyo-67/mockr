@@ -14,7 +14,6 @@ import type {
 import type { EndpointHandle } from './endpoint-handle.js';
 import { createListHandle } from './list-handle.js';
 import { createRecordHandle, type RecordHandle } from './record-handle.js';
-import { createEndpointHandle } from './endpoint-handle.js';
 import { isHandlerSpec } from './handler.js';
 import { isFileRef, getFilePath } from './file.js';
 import { createMatcher } from './router.js';
