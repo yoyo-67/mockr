@@ -14,9 +14,25 @@ Selected mechanism: **`chrome.declarativeNetRequest`** with **dynamic rules**. S
 ### Storage + UI model — profiles + rules
 
 - [ ] Rule object: `{ id: number; source: string; target: string; enabled: boolean }`.
-  - `source`: URL match pattern accepted by declarativeNetRequest's `urlFilter` (e.g., `||api.real.com/`, `https://api.real.com/v1/*`).
-  - `target`: mockr base URL (e.g., `http://localhost:4000`). Defaults to the panel's existing `serverUrl` setting.
+  - `source`: a URL **prefix** the user types verbatim — no `||` urlFilter syntax, no wildcards. Examples: `https://api.real.com`, `https://api.real.com/v1`, `https://api.real.com/legacy/auth`.
+  - `target`: a URL **prefix** the user types verbatim. Examples: `http://localhost:4000`, `http://localhost:4000/api`, `http://other.com/v2`.
   - `id`: small integer used as the dNR rule id; reused on edit.
+- [ ] **Semantics — prefix replace, tail preserved.** Any request whose URL starts with `source` gets `source` swapped for `target`; everything after the prefix (path tail, query, fragment) is appended to `target` unchanged. Worked examples:
+  - `source: https://api.real.com`, `target: http://localhost:4000` → `https://api.real.com/v1/users/42?x=1` becomes `http://localhost:4000/v1/users/42?x=1`.
+  - `source: https://api.real.com/v1`, `target: http://localhost:4000/api` → `https://api.real.com/v1/users` becomes `http://localhost:4000/api/users`.
+  - `source: https://api.real.com/legacy/auth`, `target: http://other.com/v2` → exact-tail-empty case still works (target stays as-is).
+- [ ] **dNR translation (hidden from user).** Each rule expands to:
+  ```js
+  {
+    id, priority: 1,
+    condition: {
+      regexFilter: '^' + escapeRegex(source) + '(.*)$',
+      resourceTypes: ['xmlhttprequest', 'fetch', 'main_frame', 'sub_frame', 'websocket', 'other'],
+    },
+    action: { type: 'redirect', redirect: { regexSubstitution: target + '\\1' } },
+  }
+  ```
+  Single mode only. No regex / wildcard / mode dropdown in v1. If users hit the limit (path component capture, host extraction), revisit.
 - [ ] Profile object: `{ id: string; name: string; rules: Rule[]; appOrigin?: string }`.
   - `name`: user-facing label ("App A", "Internal admin").
   - `appOrigin` (optional): a single origin like `http://localhost:5173`. When the inspected page navigates to this origin, the profile auto-activates. Empty / missing = manual switch only.
@@ -31,8 +47,8 @@ Selected mechanism: **`chrome.declarativeNetRequest`** with **dynamic rules**. S
 - [ ] Top strip: profile selector dropdown (`Active: [App A ▾] / None`), "+ New profile" button, rename + delete profile actions.
 - [ ] When a profile has `appOrigin` set, render a small badge next to its name in the dropdown ("auto on localhost:5173").
 - [ ] Rule list scoped to the active profile (or empty state if `activeProfileId === null`).
-- [ ] Each row: enabled checkbox, `source` input, `target` input, delete button. Save-on-Enter, explicit Save button when dirty (mirror Mocked tab).
-- [ ] "+ Add redirect" pre-fills `target` with current panel `serverUrl`.
+- [ ] Each row: enabled checkbox, `From` URL prefix input (`source`), `To` URL prefix input (`target`), delete button. Save-on-Enter, explicit Save button when dirty (mirror Mocked tab). Validate both fields are non-empty and parseable URLs before save.
+- [ ] "+ Add redirect" pre-fills `To` with current panel `serverUrl`.
 - [ ] Profile-edit modal/inline form for `name` and `appOrigin`.
 - [ ] Empty state (no profiles): "Redirect API requests from any page to your mockr server. Create a profile per app."
 - [ ] "Disable all" button — sets `activeProfileId = null` and clears dNR rules in one click.
