@@ -442,10 +442,20 @@ export async function mockr<TEndpoints = Record<string, unknown>>(
   async function handleProxy(method: string, url: string, headers: Record<string, string | string[] | undefined>, body: unknown): Promise<HandlerResult | null> {
     if (!proxyTarget) return null;
     const targetUrl = proxyTarget + url;
+    const targetOrigin = new URL(proxyTarget).origin;
+    const stripReqHeaders = new Set([
+      'host', 'connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization',
+      'te', 'trailer', 'transfer-encoding', 'upgrade', 'content-length',
+    ]);
     const fetchHeaders: Record<string, string> = {};
     for (const [k, v] of Object.entries(headers)) {
-      if (v && k.toLowerCase() !== 'host') fetchHeaders[k] = Array.isArray(v) ? v.join(', ') : v;
+      const kl = k.toLowerCase();
+      if (!v || stripReqHeaders.has(kl)) continue;
+      if (kl.startsWith('x-forwarded-') || kl === 'forwarded') continue;
+      fetchHeaders[k] = Array.isArray(v) ? v.join(', ') : v;
     }
+    if (fetchHeaders.origin) fetchHeaders.origin = targetOrigin;
+    if (fetchHeaders.referer) fetchHeaders.referer = fetchHeaders.referer.replace(/^https?:\/\/[^/]+/, targetOrigin);
     const fetchOpts: RequestInit = { method, headers: fetchHeaders, redirect: 'manual' };
     if (body && method !== 'GET' && method !== 'HEAD') fetchOpts.body = JSON.stringify(body);
 
