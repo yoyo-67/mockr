@@ -24,6 +24,7 @@ import { createMatcher } from './router.js';
 import { createRecorder, type Recorder } from './recorder.js';
 import { createMemorySessionStore, type MemorySessionStore } from './memory-session.js';
 import { parseQuery, getPath, readBody, parseBody, sendJson, sendRaw } from './http-utils.js';
+import { renderDebugJson, type DebugInfo } from './debug-page.js';
 import { handleControlRoute, type InternalEndpoint, type DataPartition } from './control-routes.js';
 import { validateConfig, formatErrors, checkDelayValue } from './config-validator.js';
 import { createDataFileWatcher } from './data-file-watcher.js';
@@ -1303,6 +1304,25 @@ export async function mockr<TEndpoints = Record<string, unknown>>(
     if (source === 'mock' && forwardUsed) source = 'fwd';
     const tag = source === 'mock' ? 'mock' : source === 'proxy' ? '  ->' : source === 'fwd' ? ' fwd' : ' 404';
     console.log(`  ${tag}  ${method.padEnd(6)} ${status} ${fullUrl} ${ms}ms`);
+
+    // Debug mode: replace any non-2xx outcome with a JSON diagnostic of what
+    // happened. Opt-in (`debug: true`) — on by default it would hijack
+    // intentional non-2xx responses (handler 404s, `ctx.forward()` upstream
+    // errors) that callers rely on receiving raw.
+    if (config.debug && (status < 200 || status >= 300)) {
+      const ectx = requestErrorContext.get(req);
+      const upstreamStatus = source === 'fwd' ? (ectx?.lastForward?.status ?? null) : source === 'proxy' ? status : null;
+      const forwardedTo = source === 'fwd' || source === 'proxy' ? `${proxyTarget ?? ''}${fullUrl}` : null;
+      const raw = handlerResult.body;
+      const bodyPreview = (typeof raw === 'string' ? raw : raw == null ? '' : JSON.stringify(raw)).slice(0, 1000);
+      const info: DebugInfo = {
+        status, source, method, url: fullUrl, forwardedTo, upstreamStatus,
+        injectedHeaders: proxyHeaders ? Object.keys(proxyHeaders) : [],
+        bodyPreview,
+      };
+      sendJson(res, status, renderDebugJson(info));
+      return;
+    }
 
     // Stamp `X-Mockr-Delay` on every response that fired a route-level delay
     // (including delay: 0 — informative for "is it me, or mockr?" debugging).

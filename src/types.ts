@@ -242,6 +242,14 @@ export interface MockrConfig<TEndpoints = Record<string, unknown>> {
     headers?: Record<string, string>;
   };
   tui?: boolean;
+  /**
+   * When `true`, any non-2xx outcome (mock error, forwarded/proxied failure, or
+   * unmatched 404) is replaced with a JSON diagnostic stating what happened and
+   * where it went — facts only, no speculation. Off by default; opt-in, since
+   * on-by-default would hijack intentional non-2xx responses callers rely on
+   * receiving raw. See CONTEXT.md.
+   */
+  debug?: boolean;
   recorder?: { sessionsDir?: string; mocksDir?: string; serverFile?: string };
   /**
    * Validate every served response body against its endpoint's `responseSchema`
