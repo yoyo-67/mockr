@@ -10,6 +10,22 @@ afterEach(async () => {
   }
 });
 
+async function landingWithScenarios(path: string) {
+  const defs = mockGroup<{ '/api/todos': { id: string }[] }>()
+    .data('/api/todos', [{ id: '1' }])
+    .done();
+  const server = await mockr({
+    endpoints: defs as never,
+    scenarios: {
+      empty: (s) => { s.endpoint('/api/todos').clear(); },
+      crowded: (s) => { s.endpoint('/api/todos').insert({ id: '2' } as never); },
+    },
+  });
+  open.push(server);
+
+  return { server, read: async () => await (await fetch(`${server.url}${path}`)).text() };
+}
+
 async function landing(path: string) {
   const defs = mockGroup<{
     '/api/todos': { id: string }[];
@@ -69,5 +85,31 @@ describe('GET /__mockr/ landing page', () => {
   it('links non-GET routes as well', async () => {
     const { body } = await landing('/__mockr/');
     expect(body).toContain('href="/api/login"');
+  });
+
+  it('omits the scenarios section when no scenarios are configured', async () => {
+    const { body } = await landing('/__mockr/');
+    expect(body).not.toContain('data-scenario');
+  });
+
+  it('renders a button per configured scenario', async () => {
+    const { read } = await landingWithScenarios('/__mockr/');
+    const body = await read();
+    expect(body).toContain('Scenarios (2)');
+    expect(body).toContain('data-scenario="empty"');
+    expect(body).toContain('data-scenario="crowded"');
+    expect(body).toContain('<code>none</code>');
+  });
+
+  it('marks the active scenario after a switch', async () => {
+    const { server, read } = await landingWithScenarios('/__mockr/');
+    await fetch(`${server.url}/__mockr/scenario`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'crowded' }),
+    });
+    const body = await read();
+    expect(body).toContain('class="scenario active" data-scenario="crowded"');
+    expect(body).toContain('<code>crowded</code>');
   });
 });

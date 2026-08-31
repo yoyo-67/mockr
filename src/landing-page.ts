@@ -53,6 +53,40 @@ function hrefFor(url: string): string {
   return url.replace(/:([A-Za-z0-9_]+)/g, '$1').replace(/\*+/g, '_');
 }
 
+/**
+ * Scenario switcher: one button per configured scenario, POSTing to
+ * `/__mockr/scenario` and reloading so the active marker updates. Omitted
+ * entirely when the config declares no scenarios.
+ */
+function renderScenarios(scenarios: string[], activeScenario: string | null): string {
+  if (scenarios.length === 0) return '';
+  const buttons = scenarios
+    .map((name) => {
+      const active = name === activeScenario ? ' active' : '';
+      return `<button type="button" class="scenario${active}" data-scenario="${esc(name)}">${esc(name)}</button>`;
+    })
+    .join('\n');
+
+  return `
+<h2>Scenarios (${scenarios.length})</h2>
+<p class="desc">Active: <code>${esc(activeScenario ?? 'none')}</code> — each switch resets the server first.</p>
+<div class="scenarios">
+${buttons}
+</div>
+<script>
+document.querySelectorAll('button[data-scenario]').forEach(function (button) {
+  button.addEventListener('click', function () {
+    fetch('/__mockr/scenario', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: button.dataset.scenario }),
+    }).then(function () { location.reload(); });
+  });
+});
+</script>
+`;
+}
+
 function renderRouteRow(row: RouteRow): string {
   const verbs = row.verbs.map((v) => `<span class="verb">${esc(v)}</span>`).join(' ');
   const title = row.verbs.includes('GET') ? '' : ` title="${esc(row.verbs.join(', '))} — link opens as GET"`;
@@ -61,8 +95,14 @@ function renderRouteRow(row: RouteRow): string {
   return `<li>${verbs} ${url}<span class="kind">${row.kind}</span>${off}</li>`;
 }
 
-export function renderLandingPage(endpoints: InternalEndpoint[]): string {
+export interface LandingPageState {
+  scenarios: string[];
+  activeScenario: string | null;
+}
+
+export function renderLandingPage(endpoints: InternalEndpoint[], state?: LandingPageState): string {
   const rows = routeRows(endpoints);
+  const scenarios = renderScenarios(state?.scenarios ?? [], state?.activeScenario ?? null);
   const controlList = CONTROL_APIS.map(
     (a) => `<li><a href="${esc(a.path)}">${esc(a.path)}</a> <span class="desc">${esc(a.desc)}</span></li>`,
   ).join('\n');
@@ -88,6 +128,10 @@ export function renderLandingPage(endpoints: InternalEndpoint[]): string {
   .kind { color: #999; font-size: 11px; margin-left: .5rem; }
   .desc { color: #777; }
   .off { color: #b00; }
+  .scenarios { display: flex; flex-wrap: wrap; gap: .35rem; }
+  button.scenario { font: 12px system-ui, sans-serif; color: #222; background: #f4f4f4; border: 1px solid #ddd; border-radius: 3px; padding: .2rem .5rem; cursor: pointer; }
+  button.scenario:hover { background: #e9e9e9; }
+  button.scenario.active { color: #fff; background: #567; border-color: #567; }
 </style>
 </head>
 <body>
@@ -99,6 +143,7 @@ export function renderLandingPage(endpoints: InternalEndpoint[]): string {
 ${controlList}
 </ul>
 
+${scenarios}
 <h2>Mocked routes (${rows.length})</h2>
 <ul>
 ${routeList}

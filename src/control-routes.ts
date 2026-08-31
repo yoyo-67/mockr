@@ -100,6 +100,8 @@ interface ControlRoutesConfig {
   mocksDir: string;
   serverFile: string | null;
   scenarios: Record<string, unknown>;
+  /** Name of the scenario applied last, surfaced on the landing page. */
+  activeScenario: string | null;
   memorySessions: MemorySessionStore;
   /** Per-endpoint record handles owned by the server. Populated when the
    *  recorder maps a non-array body so the handle is reachable via
@@ -117,7 +119,8 @@ export async function handleControlRoute(
   res: ServerResponse,
   config: ControlRoutesConfig,
 ): Promise<boolean> {
-  const { recorder, endpoints, mocksDir, serverFile, scenarios, memorySessions, recordHandles } = config;
+  const { recorder, endpoints, mocksDir, serverFile, scenarios, activeScenario, memorySessions, recordHandles } =
+    config;
 
   // Scenario switching
   if (path === '/__mockr/scenario' && method === 'POST') {
@@ -126,7 +129,7 @@ export async function handleControlRoute(
 
   // Landing page — bare-minimum HTML index of internal APIs + mock routes.
   if ((path === '/__mockr' || path === '/__mockr/') && method === 'GET') {
-    const html = renderLandingPage(endpoints);
+    const html = renderLandingPage(endpoints, { scenarios: Object.keys(scenarios), activeScenario });
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Access-Control-Allow-Origin': '*' });
     res.end(html);
     return true;
