@@ -102,6 +102,10 @@ interface ControlRoutesConfig {
   scenarios: Record<string, unknown>;
   /** Name of the scenario applied last, surfaced on the landing page. */
   activeScenario: string | null;
+  /** Per-request scenario names declared across every verb spec. */
+  requestScenarios: string[];
+  /** Name pinned via `POST /__mockr/request-scenario`, or null. */
+  pinnedRequestScenario: string | null;
   memorySessions: MemorySessionStore;
   /** Per-endpoint record handles owned by the server. Populated when the
    *  recorder maps a non-array body so the handle is reachable via
@@ -119,8 +123,10 @@ export async function handleControlRoute(
   res: ServerResponse,
   config: ControlRoutesConfig,
 ): Promise<boolean> {
-  const { recorder, endpoints, mocksDir, serverFile, scenarios, activeScenario, memorySessions, recordHandles } =
-    config;
+  const {
+    recorder, endpoints, mocksDir, serverFile, scenarios, activeScenario, memorySessions, recordHandles,
+    requestScenarios, pinnedRequestScenario,
+  } = config;
 
   // Scenario switching
   if (path === '/__mockr/scenario' && method === 'POST') {
@@ -129,7 +135,12 @@ export async function handleControlRoute(
 
   // Landing page — bare-minimum HTML index of internal APIs + mock routes.
   if ((path === '/__mockr' || path === '/__mockr/') && method === 'GET') {
-    const html = renderLandingPage(endpoints, { scenarios: Object.keys(scenarios), activeScenario });
+    const html = renderLandingPage(endpoints, {
+      scenarios: Object.keys(scenarios),
+      activeScenario,
+      requestScenarios,
+      pinnedRequestScenario,
+    });
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Access-Control-Allow-Origin': '*' });
     res.end(html);
     return true;

@@ -12,6 +12,7 @@ import type {
   HandlerContext,
   ParseableSchema,
   EndpointDelay,
+  EndpointDef,
 } from './types.js';
 import type { EndpointHandle } from './endpoint-handle.js';
 import { createListHandle } from './list-handle.js';
@@ -99,6 +100,31 @@ Options:
   }
 }
 
+/**
+ * Per-request scenario names declared anywhere in the config, first-seen order.
+ * A verb spec's `scenarios` map is baked into its handler by the `mockGroup()`
+ * builder, which leaves the names behind on the spec's `scenarioNames` — this
+ * is what lets `/__mockr/` list them without re-reading the presets.
+ */
+function collectRequestScenarioNames(defs: readonly EndpointDef<any>[]): string[] {
+  const names: string[] = [];
+  const specsOf = (def: EndpointDef<any>): unknown[] => [
+    ...(def.methods ? Object.values(def.methods) : []),
+    ...('handler' in def ? [def.handler] : []),
+  ];
+
+  for (const def of defs) {
+    for (const spec of specsOf(def)) {
+      const declared = (spec as { scenarioNames?: readonly string[] } | null)?.scenarioNames;
+      if (!declared) continue;
+      for (const name of declared) {
+        if (!names.includes(name)) names.push(name);
+      }
+    }
+  }
+  return names;
+}
+
 export async function mockr<TEndpoints = Record<string, unknown>>(
   config: MockrConfig<TEndpoints> = {},
 ): Promise<MockrServer<TEndpoints>> {
@@ -168,6 +194,14 @@ export async function mockr<TEndpoints = Record<string, unknown>>(
   const endpoints: InternalEndpoint[] = [];
   const middlewares: Middleware[] = [...(config.middleware || [])];
   const scenarios = config.scenarios || {};
+  // Per-request scenario names declared across every verb spec, in declaration
+  // order. Collected from the defs (not the live endpoints) because the
+  // single-verb shape stores its spec as `handler` and the multi-verb shape as
+  // `methods` — both carry `scenarioNames` from the `mockGroup()` builder.
+  const requestScenarioNames = collectRequestScenarioNames(config.endpoints || []);
+  // Name pinned via `POST /__mockr/request-scenario`, injected as the
+  // `x-mockr-scenario` header on requests that select no scenario themselves.
+  let pinnedRequestScenario: string | null = null;
   const dataFileWatcher = createDataFileWatcher();
   const memorySessions: MemorySessionStore = createMemorySessionStore();
   let proxyEnabled = !!config.proxy;
@@ -960,7 +994,21 @@ export async function mockr<TEndpoints = Record<string, unknown>>(
     const reqContentType = typeof reqHeaders['content-type'] === 'string' ? (reqHeaders['content-type'] as string) : undefined;
     const body = parseBody(rawBody, reqContentType);
 
-    const fakeReq: MockrRequest = { method, path, params: {}, query, headers: reqHeaders, body };
+    // A pinned request-scenario acts as a default, never an override: it is
+    // applied only when the request names no scenario itself, so an explicit
+    // `x-mockr-scenario` header or `?_scenario=` still wins.
+    if (pinnedRequestScenario !== null && reqHeaders['x-mockr-scenario'] === undefined && query._scenario === undefined) {
+      reqHeaders['x-mockr-scenario'] = pinnedRequestScenario;
+    }
+
+    // Resolve the scenario selector once, here, so every handler reads it off
+    // `req.scenario` instead of re-parsing headers and query itself.
+    const selectedScenario = reqHeaders['x-mockr-scenario'] ?? query._scenario;
+
+    const fakeReq: MockrRequest = {
+      method, path, params: {}, query, headers: reqHeaders, body,
+      ...(typeof selectedScenario === 'string' ? { scenario: selectedScenario } : {}),
+    };
 
     // Per-request ctx — augments shared `handlerContext` with `forward` that
     // captures the current request and dispatches to the configured proxy.
@@ -1059,11 +1107,26 @@ export async function mockr<TEndpoints = Record<string, unknown>>(
       return sendJson(res, 400, { error: 'Unknown scenario' });
     }
 
+    // Per-request scenario pinning — `{ name: null }` clears the pin. Unlike a
+    // config-level scenario switch this touches no endpoint state.
+    if (path === '/__mockr/request-scenario' && method === 'POST') {
+      const reqBody = body as { name?: string | null } | undefined;
+      const name = reqBody?.name ?? null;
+      if (name !== null && !requestScenarioNames.includes(name)) {
+        return sendJson(res, 400, {
+          error: `Unknown request scenario '${name}'. Declared: ${requestScenarioNames.join(', ') || '(none)'}`,
+        });
+      }
+      pinnedRequestScenario = name;
+      return sendJson(res, 200, { requestScenario: name });
+    }
+
     // Control routes (/__mockr/*) — also catch the bare /__mockr landing path.
     if (path === '/__mockr' || path.startsWith('/__mockr/')) {
       const handled = await handleControlRoute(path, method, body, res, {
         recorder, endpoints, mocksDir, serverFile, scenarios: scenarios as Record<string, unknown>,
         activeScenario: activeScenarioName, memorySessions, recordHandles,
+        requestScenarios: requestScenarioNames, pinnedRequestScenario,
       });
       if (handled) return;
     }

@@ -65,6 +65,7 @@ export interface VerbSpec<
   TBody extends ParseableSchema | undefined = undefined,
   TQuery extends ParseableSchema | undefined = undefined,
   TParams extends ParseableSchema | undefined = undefined,
+  TScenarios extends readonly string[] = readonly string[],
 > {
   body?: TBody;
   query?: TQuery;
@@ -73,23 +74,50 @@ export interface VerbSpec<
   /** Contract for this response, checked against the served body under `mockr({ verify })`. */
   responseSchema?: ParseableSchema;
   /**
-   * Named alternate responses, selected per request by the `x-mockr-scenario`
-   * header or `?_scenario=<name>` query param. Each is a static body/result or a
-   * handler fn; falls back to `fn` when no scenario matches.
+   * The scenarios this verb offers, in either of two forms.
+   *
+   * **A name list** — `fn` stays the single handler and branches on
+   * `req.scenario`, which narrows to the listed names. Use this when the
+   * scenarios are variations of one flow (and when there are more of them than
+   * you care to write presets for).
+   *
+   * **A preset map** — name to a static body/result or its own handler fn,
+   * overriding `fn` when that name is selected.
+   *
+   * Either way the names are listed on `/__mockr/`, where one can be pinned
+   * server-wide. A request selects one with the `x-mockr-scenario` header or
+   * `?_scenario=<name>`; with neither, the pin applies, and with no pin `fn`
+   * runs and `req.scenario` is `undefined`.
    */
-  scenarios?: Record<
-    string,
-    | TypedResult<TEndpoints, U>
-    | ((
-        req: MockrRequest<{ body: BodyOf<TBody>; params: ParamsOf<TParams, U & string>; query: QueryOf<TQuery> }>,
-        ctx: HandlerContext<TEndpoints, U>,
-      ) => TypedResult<TEndpoints, U> | Promise<TypedResult<TEndpoints, U>>)
-  >;
+  scenarios?:
+    | TScenarios
+    | Record<
+        string,
+        | TypedResult<TEndpoints, U>
+        | ((
+            req: ScenarioAwareRequest<TBody, TQuery, TParams, U, readonly string[]>,
+            ctx: HandlerContext<TEndpoints, U>,
+          ) => TypedResult<TEndpoints, U> | Promise<TypedResult<TEndpoints, U>>)
+      >;
   fn: (
-    req: MockrRequest<{ body: BodyOf<TBody>; params: ParamsOf<TParams, U & string>; query: QueryOf<TQuery> }>,
+    req: ScenarioAwareRequest<TBody, TQuery, TParams, U, TScenarios>,
     ctx: HandlerContext<TEndpoints, U>,
   ) => TypedResult<TEndpoints, U> | Promise<TypedResult<TEndpoints, U>>;
 }
+
+/** The verb's `req`, with `scenario` narrowed to whatever names the spec declares. */
+type ScenarioAwareRequest<
+  TBody extends ParseableSchema | undefined,
+  TQuery extends ParseableSchema | undefined,
+  TParams extends ParseableSchema | undefined,
+  U extends PropertyKey,
+  TScenarios extends readonly string[],
+> = MockrRequest<{
+  body: BodyOf<TBody>;
+  params: ParamsOf<TParams, U & string>;
+  query: QueryOf<TQuery>;
+  scenario: TScenarios[number];
+}>;
 
 type VerbArg<
   TEndpoints,
@@ -97,7 +125,8 @@ type VerbArg<
   TBody extends ParseableSchema | undefined,
   TQuery extends ParseableSchema | undefined,
   TParams extends ParseableSchema | undefined,
-> = VerbFn<TEndpoints, U> | VerbSpec<TEndpoints, U, TBody, TQuery, TParams>;
+  TScenarios extends readonly string[],
+> = VerbFn<TEndpoints, U> | VerbSpec<TEndpoints, U, TBody, TQuery, TParams, TScenarios>;
 
 const HTTP_VERBS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
 type Verb = (typeof HTTP_VERBS)[number];
@@ -149,15 +178,6 @@ function wrapFn(fn: (...args: never[]) => unknown): HandlerSpec['fn'] {
   }) as HandlerSpec['fn'];
 }
 
-/** Scenario selector: `x-mockr-scenario` header wins, then `?_scenario=`. */
-function selectedScenario(req: { headers?: Record<string, unknown>; query?: Record<string, unknown> }): string | undefined {
-  const header = req.headers?.['x-mockr-scenario'];
-  if (typeof header === 'string') return header;
-  const query = req.query?._scenario;
-  if (typeof query === 'string') return query;
-  return undefined;
-}
-
 type AnyScenario =
   | unknown
   | ((req: unknown, ctx: unknown) => unknown);
@@ -168,7 +188,7 @@ function withScenarios(
   scenarios: Record<string, AnyScenario>,
 ): (req: unknown, ctx: unknown) => unknown {
   return (req, ctx) => {
-    const name = selectedScenario(req as { headers?: Record<string, unknown>; query?: Record<string, unknown> });
+    const { scenario: name } = req as { scenario?: string };
     if (name !== undefined && Object.prototype.hasOwnProperty.call(scenarios, name)) {
       const preset = scenarios[name];
       return typeof preset === 'function' ? (preset as (r: unknown, c: unknown) => unknown)(req, ctx) : preset;
@@ -177,20 +197,26 @@ function withScenarios(
   };
 }
 
-function toSpec(def: VerbFn<any, any> | VerbSpec<any, any, any, any, any>): HandlerSpec<any, any, any, any> {
+function toSpec(def: VerbFn<any, any> | VerbSpec<any, any, any, any, any, any>): HandlerSpec<any, any, any, any> {
   if (typeof def === 'function') {
     return { [HANDLER_SPEC_BRAND]: true, fn: wrapFn(def) };
   }
 
   const baseFn = def.fn as (req: unknown, ctx: unknown) => unknown;
-  const effectiveFn = def.scenarios ? withScenarios(baseFn, def.scenarios as Record<string, AnyScenario>) : baseFn;
+  const presets = def.scenarios !== undefined && !Array.isArray(def.scenarios)
+    ? (def.scenarios as Record<string, AnyScenario>)
+    : undefined;
+  const scenarioNames = Array.isArray(def.scenarios)
+    ? [...(def.scenarios as readonly string[])]
+    : presets && Object.keys(presets);
 
   return {
     [HANDLER_SPEC_BRAND]: true,
     body: def.body,
     query: def.query,
     params: def.params,
-    fn: wrapFn(effectiveFn),
+    ...(scenarioNames ? { scenarioNames } : {}),
+    fn: wrapFn(presets ? withScenarios(baseFn, presets) : baseFn),
   };
 }
 
@@ -219,9 +245,10 @@ export interface VerbMethod<TEndpoints, P extends string, TSelf> {
     TBody extends ParseableSchema | undefined = undefined,
     TQuery extends ParseableSchema | undefined = undefined,
     TParams extends ParseableSchema | undefined = undefined,
+    TScenarios extends readonly string[] = readonly string[],
   >(
     url: S,
-    def: VerbArg<TEndpoints, FullKey<TEndpoints, P, S>, TBody, TQuery, TParams>,
+    def: VerbArg<TEndpoints, FullKey<TEndpoints, P, S>, TBody, TQuery, TParams, TScenarios>,
   ): TSelf;
 }
 
@@ -264,7 +291,7 @@ export function mockGroup<TEndpoints = Record<string, unknown>>(): MockGroup<TEn
     return entry;
   }
 
-  function addVerb(verb: Verb, url: string, def: VerbFn<any, any> | VerbSpec<any, any, any, any, any>): void {
+  function addVerb(verb: Verb, url: string, def: VerbFn<any, any> | VerbSpec<any, any, any, any, any, any>): void {
     const entry = entryFor(url);
     if (entry.verbs.some((v) => v.verb === verb)) {
       throw new Error(`mockGroup: duplicate ${verb} ${url}`);

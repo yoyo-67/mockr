@@ -13,7 +13,12 @@ export interface ParseableSchema<T = unknown> {
 }
 
 export interface MockrRequest<
-  T extends { body?: unknown; params?: Record<string, string>; query?: Record<string, unknown> } = {},
+  T extends {
+    body?: unknown;
+    params?: Record<string, string>;
+    query?: Record<string, unknown>;
+    scenario?: string;
+  } = {},
 > {
   method: string;
   path: string;
@@ -21,6 +26,14 @@ export interface MockrRequest<
   query: T extends { query: infer Q } ? Q : Record<string, string | string[]>;
   headers: Record<string, string | string[] | undefined>;
   body: T extends { body: infer B } ? B : unknown;
+  /**
+   * Scenario selected for this request: the `x-mockr-scenario` header, then
+   * `?_scenario=`, then the name pinned via `POST /__mockr/request-scenario`.
+   * `undefined` when the request selects none. Narrows to the verb's declared
+   * names when its spec lists them, so a handler can branch on it directly
+   * instead of registering one preset per name.
+   */
+  scenario?: T extends { scenario: infer S } ? S : string;
 }
 
 /** A streamed-file response: `sendFile` stats `path`, then pipes it (optionally a byte range). */

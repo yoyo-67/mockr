@@ -87,6 +87,43 @@ document.querySelectorAll('button[data-scenario]').forEach(function (button) {
 `;
 }
 
+/**
+ * Per-request scenario switcher: the names endpoints declare in a verb spec's
+ * `scenarios` map, collected across the whole config. Clicking pins one
+ * server-wide — mockr then serves it for every request that carries no
+ * `x-mockr-scenario` header and no `?_scenario=`, so an explicit per-request
+ * selector still wins. Omitted entirely when no endpoint declares any.
+ */
+function renderRequestScenarios(names: string[], pinned: string | null): string {
+  if (names.length === 0) return '';
+  const buttons = names
+    .map((name) => {
+      const active = name === pinned ? ' active' : '';
+      return `<button type="button" class="scenario${active}" data-request-scenario="${esc(name)}">${esc(name)}</button>`;
+    })
+    .join('\n');
+
+  return `
+<h2>Request scenarios (${names.length})</h2>
+<p class="desc">Pinned: <code>${esc(pinned ?? 'none')}</code> — served when a request names no scenario itself. State is untouched.</p>
+<div class="scenarios">
+<button type="button" class="scenario${pinned === null ? ' active' : ''}" data-request-scenario="">none</button>
+${buttons}
+</div>
+<script>
+document.querySelectorAll('button[data-request-scenario]').forEach(function (button) {
+  button.addEventListener('click', function () {
+    fetch('/__mockr/request-scenario', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: button.dataset.requestScenario || null }),
+    }).then(function () { location.reload(); });
+  });
+});
+</script>
+`;
+}
+
 function renderRouteRow(row: RouteRow): string {
   const verbs = row.verbs.map((v) => `<span class="verb">${esc(v)}</span>`).join(' ');
   const title = row.verbs.includes('GET') ? '' : ` title="${esc(row.verbs.join(', '))} — link opens as GET"`;
@@ -98,11 +135,19 @@ function renderRouteRow(row: RouteRow): string {
 export interface LandingPageState {
   scenarios: string[];
   activeScenario: string | null;
+  /** Per-request scenario names collected from every endpoint's verb specs. */
+  requestScenarios?: string[];
+  /** Name pinned via `POST /__mockr/request-scenario`, or null. */
+  pinnedRequestScenario?: string | null;
 }
 
 export function renderLandingPage(endpoints: InternalEndpoint[], state?: LandingPageState): string {
   const rows = routeRows(endpoints);
   const scenarios = renderScenarios(state?.scenarios ?? [], state?.activeScenario ?? null);
+  const requestScenarios = renderRequestScenarios(
+    state?.requestScenarios ?? [],
+    state?.pinnedRequestScenario ?? null,
+  );
   const controlList = CONTROL_APIS.map(
     (a) => `<li><a href="${esc(a.path)}">${esc(a.path)}</a> <span class="desc">${esc(a.desc)}</span></li>`,
   ).join('\n');
@@ -144,6 +189,7 @@ ${controlList}
 </ul>
 
 ${scenarios}
+${requestScenarios}
 <h2>Mocked routes (${rows.length})</h2>
 <ul>
 ${routeList}

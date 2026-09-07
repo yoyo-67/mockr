@@ -24,6 +24,13 @@ export interface HandlerSpec<
   body?: TBody;
   query?: TQuery;
   params?: TParams;
+  /**
+   * Names of the per-request scenarios this verb declares, in declaration
+   * order. Set by the `mockGroup()` builder from a verb spec's `scenarios`
+   * map; the presets themselves are already baked into `fn`. Kept so the
+   * server can list them on `/__mockr/` and pin one server-wide.
+   */
+  scenarioNames?: readonly string[];
   // Bivariant param checking via method shorthand — lets a handler typed for a
   // group's `T` flow into a wider `T'` at a `mockr<T'>` call site (groups
   // composed by intersection).
