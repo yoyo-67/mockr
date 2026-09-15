@@ -1,4 +1,5 @@
 import type { InternalEndpoint } from './control-routes.js';
+import { deriveGroup, groupSites, type ScenarioSiteState } from './scenario-registry.js';
 
 /**
  * Renders the `/__mockr/` landing page: a bare-minimum pure-HTML index linking
@@ -11,6 +12,7 @@ interface RouteRow {
   verbs: string[];
   kind: 'data' | 'handler' | 'static' | 'ws';
   enabled: boolean;
+  group: string;
 }
 
 const CONTROL_APIS: Array<{ path: string; desc: string }> = [
@@ -38,7 +40,7 @@ function routeRows(endpoints: InternalEndpoint[]): RouteRow[] {
     else if (ep.isData) { verbs = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']; kind = 'data'; }
     else if (ep.isHandler && ep.method) { verbs = [ep.method.toUpperCase()]; kind = 'handler'; }
     else { verbs = [(ep.method || 'GET').toUpperCase()]; kind = 'static'; }
-    rows.push({ url, verbs, kind, enabled: !ep.disabled });
+    rows.push({ url, verbs, kind, enabled: !ep.disabled, group: deriveGroup(url) });
   }
   return rows;
 }
@@ -88,40 +90,112 @@ document.querySelectorAll('button[data-scenario]').forEach(function (button) {
 }
 
 /**
- * Per-request scenario switcher: the names endpoints declare in a verb spec's
- * `scenarios` map, collected across the whole config. Clicking pins one
- * server-wide — mockr then serves it for every request that carries no
- * `x-mockr-scenario` header and no `?_scenario=`, so an explicit per-request
- * selector still wins. Omitted entirely when no endpoint declares any.
+ * Per-endpoint scenario switcher, one `<details>` per domain. Each row is a
+ * declaring site (verb + URL) with a `<select>` of the scenarios it declares;
+ * choosing one pins that endpoint alone, so several endpoints can each hold
+ * their own scenario at once. The global fallback keeps its own row, and
+ * "Clear all" drops every pin. See ADR-0003.
  */
-function renderRequestScenarios(names: string[], pinned: string | null): string {
-  if (names.length === 0) return '';
-  const buttons = names
-    .map((name) => {
-      const active = name === pinned ? ' active' : '';
-      return `<button type="button" class="scenario${active}" data-request-scenario="${esc(name)}">${esc(name)}</button>`;
+function renderScenarioSites(sites: ScenarioSiteState[], globalPin: string | null): string {
+  if (sites.length === 0) return '';
+
+  const pinnedCount = sites.filter((site) => site.pinned !== null).length;
+  const sections = groupSites(sites)
+    .map(({ group, sites: groupedSites }) => {
+      const rows = groupedSites
+        .map((site) => {
+          const options = ['<option value="">none</option>']
+            .concat(
+              site.names.map(
+                (name) =>
+                  `<option value="${esc(name)}"${site.pinned === name ? ' selected' : ''}>${esc(name)}</option>`,
+              ),
+            )
+            .join('');
+          return `<li>
+<span class="verb">${esc(site.method)}</span>
+<code>${esc(site.url)}</code>
+<select class="pin" data-scenario-url="${esc(site.url)}" data-scenario-method="${esc(site.method)}">${options}</select>
+</li>`;
+        })
+        .join('\n');
+
+      const pinnedHere = groupedSites.filter((site) => site.pinned !== null).length;
+      const badge = pinnedHere > 0 ? ` <span class="badge">${pinnedHere} pinned</span>` : '';
+      return `<details open data-group="${esc(group)}">
+<summary>${esc(group)} <span class="desc">(${groupedSites.length})</span>${badge}</summary>
+<ul>
+${rows}
+</ul>
+</details>`;
     })
     .join('\n');
 
+  const globalOptions = ['<option value="">none</option>']
+    .concat(
+      [...new Set(sites.flatMap((site) => site.names))].map(
+        (name) => `<option value="${esc(name)}"${globalPin === name ? ' selected' : ''}>${esc(name)}</option>`,
+      ),
+    )
+    .join('');
+
   return `
-<h2>Request scenarios (${names.length})</h2>
-<p class="desc">Pinned: <code>${esc(pinned ?? 'none')}</code> — served when a request names no scenario itself. State is untouched.</p>
-<div class="scenarios">
-<button type="button" class="scenario${pinned === null ? ' active' : ''}" data-request-scenario="">none</button>
-${buttons}
-</div>
+<h2>Request scenarios (${sites.length} endpoints, ${pinnedCount} pinned)</h2>
+<p class="desc">A pin serves that scenario for its own endpoint whenever the request names none itself. An <code>x-mockr-scenario</code> header or <code>?_scenario=</code> still wins. State is untouched.</p>
+${sections}
+<p class="global-pin">
+Global fallback for endpoints with no pin:
+<select class="pin" data-scenario-global="1">${globalOptions}</select>
+<button type="button" class="scenario" data-clear-pins="1">Clear all</button>
+</p>
 <script>
-document.querySelectorAll('button[data-request-scenario]').forEach(function (button) {
+function mockrPin(payload) {
+  fetch('/__mockr/request-scenario', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  }).then(function () { location.reload(); });
+}
+document.querySelectorAll('select[data-scenario-url]').forEach(function (select) {
+  select.addEventListener('change', function () {
+    mockrPin({
+      url: select.dataset.scenarioUrl,
+      method: select.dataset.scenarioMethod,
+      name: select.value || null,
+    });
+  });
+});
+document.querySelectorAll('select[data-scenario-global]').forEach(function (select) {
+  select.addEventListener('change', function () { mockrPin({ name: select.value || null }); });
+});
+document.querySelectorAll('button[data-clear-pins]').forEach(function (button) {
   button.addEventListener('click', function () {
-    fetch('/__mockr/request-scenario', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: button.dataset.requestScenario || null }),
-    }).then(function () { location.reload(); });
+    fetch('/__mockr/request-scenario', { method: 'DELETE' }).then(function () { location.reload(); });
   });
 });
 </script>
 `;
+}
+
+/** Mocked routes bucketed by domain, one collapsible section each. */
+function renderRouteGroups(rows: RouteRow[]): string {
+  const byGroup = new Map<string, RouteRow[]>();
+  for (const row of rows) {
+    const bucket = byGroup.get(row.group);
+    if (bucket) bucket.push(row);
+    else byGroup.set(row.group, [row]);
+  }
+
+  return [...byGroup]
+    .map(
+      ([group, groupedRows]) => `<details open data-route-group="${esc(group)}">
+<summary>${esc(group)} <span class="desc">(${groupedRows.length})</span></summary>
+<ul>
+${groupedRows.map(renderRouteRow).join('\n')}
+</ul>
+</details>`,
+    )
+    .join('\n');
 }
 
 function renderRouteRow(row: RouteRow): string {
@@ -137,23 +211,25 @@ export interface LandingPageState {
   activeScenario: string | null;
   /** Per-request scenario names collected from every endpoint's verb specs. */
   requestScenarios?: string[];
-  /** Name pinned via `POST /__mockr/request-scenario`, or null. */
+  /** Name pinned via `POST /__mockr/request-scenario { name }`, or null. */
   pinnedRequestScenario?: string | null;
+  /** Every scenario-declaring site with its group and current pin (ADR-0003). */
+  scenarioSites?: ScenarioSiteState[];
 }
 
 export function renderLandingPage(endpoints: InternalEndpoint[], state?: LandingPageState): string {
   const rows = routeRows(endpoints);
   const scenarios = renderScenarios(state?.scenarios ?? [], state?.activeScenario ?? null);
-  const requestScenarios = renderRequestScenarios(
-    state?.requestScenarios ?? [],
+  const requestScenarios = renderScenarioSites(
+    state?.scenarioSites ?? [],
     state?.pinnedRequestScenario ?? null,
   );
   const controlList = CONTROL_APIS.map(
     (a) => `<li><a href="${esc(a.path)}">${esc(a.path)}</a> <span class="desc">${esc(a.desc)}</span></li>`,
   ).join('\n');
   const routeList = rows.length
-    ? rows.map(renderRouteRow).join('\n')
-    : '<li class="desc">No mock routes registered — every request is proxied.</li>';
+    ? renderRouteGroups(rows)
+    : '<ul><li class="desc">No mock routes registered — every request is proxied.</li></ul>';
 
   return `<!doctype html>
 <html lang="en">
@@ -177,6 +253,12 @@ export function renderLandingPage(endpoints: InternalEndpoint[], state?: Landing
   button.scenario { font: 12px system-ui, sans-serif; color: #222; background: #f4f4f4; border: 1px solid #ddd; border-radius: 3px; padding: .2rem .5rem; cursor: pointer; }
   button.scenario:hover { background: #e9e9e9; }
   button.scenario.active { color: #fff; background: #567; border-color: #567; }
+  details { margin: .35rem 0; }
+  summary { cursor: pointer; font-weight: 600; }
+  summary .desc { font-weight: 400; }
+  select.pin { font: 12px system-ui, sans-serif; border: 1px solid #ddd; border-radius: 3px; padding: .1rem .2rem; background: #fff; }
+  .badge { font: 11px system-ui, sans-serif; color: #fff; background: #690; border-radius: 3px; padding: .05rem .3rem; }
+  .global-pin { color: #777; display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
 </style>
 </head>
 <body>
@@ -191,9 +273,7 @@ ${controlList}
 ${scenarios}
 ${requestScenarios}
 <h2>Mocked routes (${rows.length})</h2>
-<ul>
 ${routeList}
-</ul>
 </body>
 </html>
 `;

@@ -28,6 +28,44 @@ GET /api/users   x-mockr-scenario: boom # → 503
 
 Because the selector rides on the request, a Cypress / Playwright test can flip one endpoint per call — no server state to set or unwind. Different endpoints stay independent.
 
+Names are scoped to the verb that declares them, so two groups can both call a scenario `empty` without prefixing anything.
+
+## Pinning a scenario per endpoint
+
+For clicking around by hand, pin a scenario to one endpoint and every request to it serves that scenario — as long as the request names none itself. Pins are independent, so several endpoints can each hold one at the same time:
+
+```http
+POST /__mockr/request-scenario   { "url": "/api/users", "method": "GET", "name": "empty" }
+POST /__mockr/request-scenario   { "url": "/api/users", "method": "GET", "name": null }   # clear that one
+DELETE /__mockr/request-scenario                                                          # clear every pin
+```
+
+`method` may be omitted when exactly one verb on that URL declares scenarios. `POST /__mockr/request-scenario { "name": "empty" }` (no URL) still sets a **global fallback**, used only by endpoints holding no pin of their own.
+
+Resolution order per request:
+
+```
+x-mockr-scenario header | ?_scenario=   →   that endpoint's pin   →   global fallback   →   fn
+```
+
+`GET /__mockr/state` returns the same view as JSON — every declaring site with its group, declared names, and current pin — for scripts and tests:
+
+```json
+{
+  "activeScenario": null,
+  "requestScenario": {
+    "global": null,
+    "endpoints": [
+      { "group": "users", "url": "/api/users", "method": "GET", "names": ["empty", "boom"], "pinned": "empty" }
+    ]
+  }
+}
+```
+
+`/__mockr/` renders the same thing as a switcher: one collapsible section per domain, a select per endpoint. A domain comes from `mockGroup({ name: 'users' })` when given, otherwise it is derived from the URL (`/api/v1/projects/:projectId/broadcast/history/` → `broadcast`).
+
+`server.reset()` drops every pin.
+
 ## Config-level scenarios
 
 The config-level `scenarios` map mutates the *whole server* by name — patch stores, swap handlers, take a route down:

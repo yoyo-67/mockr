@@ -16,6 +16,7 @@ const KNOWN_KEYS = new Set([
   'ws',
   'delay',
   'responseSchemas',
+  'group',
 ]);
 
 /**

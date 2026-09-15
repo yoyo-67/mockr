@@ -276,7 +276,20 @@ export interface MockGroup<TEndpoints, P extends string = ''> {
   done(): EndpointDef<TEndpoints>[];
 }
 
-export function mockGroup<TEndpoints = Record<string, unknown>>(): MockGroup<TEndpoints, ''> {
+/** Options for `mockGroup({ ... })`. */
+export interface MockGroupOptions {
+  /**
+   * Domain this group's endpoints belong to. Stamped on every def the builder
+   * emits, so `/__mockr/` can group routes and scenario pins by it. Purely
+   * metadata — matching and dispatch ignore it. Omit it and mockr derives a
+   * domain from each URL instead.
+   */
+  name?: string;
+}
+
+export function mockGroup<TEndpoints = Record<string, unknown>>(
+  options: MockGroupOptions = {},
+): MockGroup<TEndpoints, ''> {
   const order: string[] = [];
   const byUrl = new Map<string, UrlEntry>();
   let pfx = '';
@@ -355,6 +368,8 @@ export function mockGroup<TEndpoints = Record<string, unknown>>(): MockGroup<TEn
     },
     done() {
       const defs: EndpointDef<TEndpoints>[] = [];
+      const stamp = (def: Record<string, unknown>): Record<string, unknown> =>
+        options.name === undefined ? def : { ...def, group: options.name };
 
       for (const url of order) {
         const entry = byUrl.get(url)!;
@@ -369,7 +384,7 @@ export function mockGroup<TEndpoints = Record<string, unknown>>(): MockGroup<TEn
             def.methods = Object.fromEntries(verbs.map((v) => [v.verb, v.spec]));
           }
           if (responseSchemas) def.responseSchemas = responseSchemas;
-          defs.push(def as EndpointDef<TEndpoints>);
+          defs.push(stamp(def) as EndpointDef<TEndpoints>);
           continue;
         }
 
@@ -378,14 +393,14 @@ export function mockGroup<TEndpoints = Record<string, unknown>>(): MockGroup<TEn
           const def: Record<string, unknown> = { url, method: only.verb, handler: only.spec };
           if (only.delay !== undefined) def.delay = only.delay;
           if (responseSchemas) def.responseSchemas = responseSchemas;
-          defs.push(def as EndpointDef<TEndpoints>);
+          defs.push(stamp(def) as EndpointDef<TEndpoints>);
           continue;
         }
 
         const methods = Object.fromEntries(verbs.map((v) => [v.verb, v.spec]));
         const def: Record<string, unknown> = { url, methods };
         if (responseSchemas) def.responseSchemas = responseSchemas;
-        defs.push(def as EndpointDef<TEndpoints>);
+        defs.push(stamp(def) as EndpointDef<TEndpoints>);
       }
 
       return defs;

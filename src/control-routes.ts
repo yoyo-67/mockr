@@ -14,6 +14,7 @@ import { createMatcher } from './router.js';
 import { generateInterface, urlToFileName, urlToTypeName } from './type-generator.js';
 import { generateOpenApi } from './openapi-generator.js';
 import { renderLandingPage } from './landing-page.js';
+import type { ScenarioSiteState } from './scenario-registry.js';
 import { renderSwaggerPage } from './swagger-page.js';
 import { sendCorsJson, handleCorsOptions } from './http-utils.js';
 import { checkDelayValue } from './config-validator.js';
@@ -106,6 +107,8 @@ interface ControlRoutesConfig {
   requestScenarios: string[];
   /** Name pinned via `POST /__mockr/request-scenario`, or null. */
   pinnedRequestScenario: string | null;
+  /** Every scenario-declaring site with its group and current pin (ADR-0003). */
+  scenarioSites: ScenarioSiteState[];
   memorySessions: MemorySessionStore;
   /** Per-endpoint record handles owned by the server. Populated when the
    *  recorder maps a non-array body so the handle is reachable via
@@ -125,7 +128,7 @@ export async function handleControlRoute(
 ): Promise<boolean> {
   const {
     recorder, endpoints, mocksDir, serverFile, scenarios, activeScenario, memorySessions, recordHandles,
-    requestScenarios, pinnedRequestScenario,
+    requestScenarios, pinnedRequestScenario, scenarioSites,
   } = config;
 
   // Scenario switching
@@ -140,6 +143,7 @@ export async function handleControlRoute(
       activeScenario,
       requestScenarios,
       pinnedRequestScenario,
+      scenarioSites,
     });
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Access-Control-Allow-Origin': '*' });
     res.end(html);

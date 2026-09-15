@@ -134,6 +134,8 @@ export type EndpointDelay = number | { min: number; max: number };
 export type EndpointDef<TEndpoints = Record<string, unknown>> =
   | {
       url: string | RegExp;
+      /** Domain this endpoint belongs to, stamped by `mockGroup({ name })`. Presentation and addressing metadata only — never affects matching. */
+      group?: string;
       method?: string;
       data: unknown;
       /**
@@ -155,6 +157,8 @@ export type EndpointDef<TEndpoints = Record<string, unknown>> =
     }
   | {
       url: string | RegExp;
+      /** Domain this endpoint belongs to, stamped by `mockGroup({ name })`. Presentation and addressing metadata only — never affects matching. */
+      group?: string;
       method?: string;
       dataFile: FileRef<unknown> | string;
       idKey?: string;
@@ -169,6 +173,8 @@ export type EndpointDef<TEndpoints = Record<string, unknown>> =
     }
   | {
       url: string | RegExp;
+      /** Domain this endpoint belongs to, stamped by `mockGroup({ name })`. Presentation and addressing metadata only — never affects matching. */
+      group?: string;
       method?: string;
       // `BivariantHandler` makes `TEndpoints` bivariant in the function-arg
       // position so groups composed via intersection (`endpoints<A>` +
@@ -190,6 +196,8 @@ export type EndpointDef<TEndpoints = Record<string, unknown>> =
     }
   | {
       url: string | RegExp;
+      /** Domain this endpoint belongs to, stamped by `mockGroup({ name })`. Presentation and addressing metadata only — never affects matching. */
+      group?: string;
       methods: MethodMap<TEndpoints>;
       delay?: EndpointDelay;
       responseSchemas?: Partial<Record<HttpVerb, ParseableSchema>>;
@@ -205,6 +213,8 @@ export type EndpointDef<TEndpoints = Record<string, unknown>> =
     }
   | {
       url: string | RegExp;
+      /** Domain this endpoint belongs to, stamped by `mockGroup({ name })`. Presentation and addressing metadata only — never affects matching. */
+      group?: string;
       ws: WsSpec<any, any, any>;
       delay?: never;
       method?: never;
@@ -223,6 +233,8 @@ export type EndpointDef<TEndpoints = Record<string, unknown>> =
        * `url`. For a per-request choice of file, use a `handler` + `ctx.file()`.
        */
       url: string | RegExp;
+      /** Domain this endpoint belongs to, stamped by `mockGroup({ name })`. Presentation and addressing metadata only — never affects matching. */
+      group?: string;
       method?: string;
       file: string;
       delay?: EndpointDelay;

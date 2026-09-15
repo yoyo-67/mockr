@@ -15,6 +15,16 @@ const todos = mockGroup<Endpoints>()
 await mockr({ port: 4000, groups: [todos] });
 ```
 
+## Naming a group
+
+`mockGroup({ name })` stamps a domain on every endpoint the builder emits. `/__mockr/` groups routes and scenario pins by it; matching and dispatch ignore it. Omit it and mockr derives a domain from each URL instead.
+
+```ts
+export const mockBroadcast = mockGroup<Endpoints>({ name: 'broadcast' })
+  .get('/api/v1/projects/:projectId/broadcast/history/', (_req, ctx) => ({ broadcasts: [] }))
+  .done();
+```
+
 ## Methods
 
 | Method | Purpose |

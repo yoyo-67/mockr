@@ -46,18 +46,19 @@ describe('per-endpoint scenario names are discoverable', () => {
     expect(def.methods.GET.scenarioNames).toEqual(['empty', 'down']);
   });
 
-  it('lists them on the landing page', async () => {
+  it('lists them on the landing page, under their endpoint', async () => {
     const server = await serve();
     const html = await (await fetch(`${server.url}/__mockr/`)).text();
-    expect(html).toContain('data-request-scenario="empty"');
-    expect(html).toContain('data-request-scenario="down"');
+    expect(html).toContain('data-scenario-url="/api/users"');
+    expect(html).toContain('<option value="empty">empty</option>');
+    expect(html).toContain('<option value="down">down</option>');
   });
 
   it('omits the section when no endpoint declares scenarios', async () => {
     const server = await mockr({ endpoints: [{ url: '/api/ping', data: {} }] });
     open.push(server);
     const html = await (await fetch(`${server.url}/__mockr/`)).text();
-    expect(html).not.toContain('data-request-scenario=');
+    expect(html).not.toContain('data-scenario-url=');
   });
 });
 
@@ -101,11 +102,12 @@ describe('POST /__mockr/request-scenario pins a scenario server-wide', () => {
     expect(res.status).toBe(503);
   });
 
-  it('marks the pinned name active on the landing page', async () => {
+  it('marks the global pin selected on the landing page', async () => {
     const server = await serve();
     await pin(server.url, 'empty');
     const html = await (await fetch(`${server.url}/__mockr/`)).text();
-    expect(html).toMatch(/class="scenario active" data-request-scenario="empty"/);
+    const globalSelect = html.slice(html.indexOf('data-scenario-global'));
+    expect(globalSelect).toContain('<option value="empty" selected>empty</option>');
   });
 
   it('rejects a name no endpoint declares', async () => {
@@ -125,7 +127,7 @@ describe('config-level scenarios stay independent', () => {
 
     const html = await (await fetch(`${server.url}/__mockr/`)).text();
     expect(html).toContain('data-scenario="wiped"');
-    expect(html).toContain('data-request-scenario="empty"');
+    expect(html).toContain('data-scenario-url="/api/users"');
 
     await fetch(`${server.url}/__mockr/scenario`, {
       method: 'POST',
