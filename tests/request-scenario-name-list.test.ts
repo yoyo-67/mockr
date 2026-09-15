@@ -44,7 +44,7 @@ describe('scenarios declared as a name list', () => {
   it('lists the declared names on the landing page', async () => {
     const server = await serve();
     const html = await (await fetch(`${server.url}/__mockr/`)).text();
-    for (const name of NAMES) expect(html).toContain(`<option value="${name}">${name}</option>`);
+    for (const name of NAMES) expect(html).toContain(`data-scenario-name="${name}"`);
   });
 
   it('leaves req.scenario undefined when the request selects none', async () => {

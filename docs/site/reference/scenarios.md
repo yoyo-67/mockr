@@ -62,7 +62,7 @@ x-mockr-scenario header | ?_scenario=   →   that endpoint's pin   →   global
 }
 ```
 
-`/__mockr/` renders the same thing as a switcher: one collapsible section per domain, a select per endpoint. A domain comes from `mockGroup({ name: 'users' })` when given, otherwise it is derived from the URL (`/api/v1/projects/:projectId/broadcast/history/` → `broadcast`).
+`/__mockr/` renders the same thing as a switcher: one collapsible section per domain, and one row of scenario buttons per endpoint (`none` plus its declared names, the pinned one highlighted). A domain comes from `mockGroup({ name: 'users' })` when given, otherwise it is derived from the URL (`/api/v1/projects/:projectId/broadcast/history/` → `broadcast`).
 
 `server.reset()` drops every pin.
 

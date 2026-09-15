@@ -222,11 +222,17 @@ describe('domain grouping', () => {
     expect(html).toContain('data-scenario-method="POST"');
   });
 
-  it('marks the pinned option selected', async () => {
+  it('marks the pinned button active on its own row', async () => {
     const server = await serve();
     await pin(server.url, { url: HISTORY_URL, method: 'GET', name: 'empty' });
 
     const html = await (await fetch(`${server.url}/__mockr/`)).text();
-    expect(html).toMatch(/<option value="empty" selected>empty<\/option>/);
+    expect(html).toContain(
+      `<button type="button" class="scenario active" data-scenario-url="${HISTORY_URL}" data-scenario-method="GET" data-scenario-name="empty">empty</button>`,
+    );
+    // The other endpoint's own buttons stay unpinned.
+    expect(html).toContain(
+      '<button type="button" class="scenario" data-scenario-url="/api/v1/chat/messages/" data-scenario-method="GET" data-scenario-name="empty">empty</button>',
+    );
   });
 });

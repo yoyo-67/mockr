@@ -99,23 +99,23 @@ document.querySelectorAll('button[data-scenario]').forEach(function (button) {
 function renderScenarioSites(sites: ScenarioSiteState[], globalPin: string | null): string {
   if (sites.length === 0) return '';
 
+  const pinButton = (site: ScenarioSiteState, name: string | null): string => {
+    const active = site.pinned === name ? ' active' : '';
+    return `<button type="button" class="scenario${active}" data-scenario-url="${esc(site.url)}" data-scenario-method="${esc(site.method)}" data-scenario-name="${esc(name ?? '')}">${esc(name ?? 'none')}</button>`;
+  };
+
   const pinnedCount = sites.filter((site) => site.pinned !== null).length;
   const sections = groupSites(sites)
     .map(({ group, sites: groupedSites }) => {
       const rows = groupedSites
         .map((site) => {
-          const options = ['<option value="">none</option>']
-            .concat(
-              site.names.map(
-                (name) =>
-                  `<option value="${esc(name)}"${site.pinned === name ? ' selected' : ''}>${esc(name)}</option>`,
-              ),
-            )
-            .join('');
-          return `<li>
+          const buttons = [pinButton(site, null), ...site.names.map((name) => pinButton(site, name))].join('\n');
+          return `<li class="site">
 <span class="verb">${esc(site.method)}</span>
 <code>${esc(site.url)}</code>
-<select class="pin" data-scenario-url="${esc(site.url)}" data-scenario-method="${esc(site.method)}">${options}</select>
+<span class="scenarios">
+${buttons}
+</span>
 </li>`;
         })
         .join('\n');
@@ -131,23 +131,24 @@ ${rows}
     })
     .join('\n');
 
-  const globalOptions = ['<option value="">none</option>']
-    .concat(
-      [...new Set(sites.flatMap((site) => site.names))].map(
-        (name) => `<option value="${esc(name)}"${globalPin === name ? ' selected' : ''}>${esc(name)}</option>`,
-      ),
-    )
-    .join('');
+  const globalNames = [...new Set(sites.flatMap((site) => site.names))];
+  const globalButtons = [null, ...globalNames]
+    .map((name) => {
+      const active = globalPin === name ? ' active' : '';
+      return `<button type="button" class="scenario${active}" data-scenario-global="1" data-scenario-name="${esc(name ?? '')}">${esc(name ?? 'none')}</button>`;
+    })
+    .join('\n');
 
   return `
 <h2>Request scenarios (${sites.length} endpoints, ${pinnedCount} pinned)</h2>
 <p class="desc">A pin serves that scenario for its own endpoint whenever the request names none itself. An <code>x-mockr-scenario</code> header or <code>?_scenario=</code> still wins. State is untouched.</p>
 ${sections}
-<p class="global-pin">
-Global fallback for endpoints with no pin:
-<select class="pin" data-scenario-global="1">${globalOptions}</select>
-<button type="button" class="scenario" data-clear-pins="1">Clear all</button>
-</p>
+<h2>Global fallback</h2>
+<p class="desc">Used only by endpoints holding no pin of their own.</p>
+<div class="scenarios">
+${globalButtons}
+<button type="button" class="scenario clear" data-clear-pins="1">Clear all pins</button>
+</div>
 <script>
 function mockrPin(payload) {
   fetch('/__mockr/request-scenario', {
@@ -156,17 +157,17 @@ function mockrPin(payload) {
     body: JSON.stringify(payload),
   }).then(function () { location.reload(); });
 }
-document.querySelectorAll('select[data-scenario-url]').forEach(function (select) {
-  select.addEventListener('change', function () {
+document.querySelectorAll('button[data-scenario-url]').forEach(function (button) {
+  button.addEventListener('click', function () {
     mockrPin({
-      url: select.dataset.scenarioUrl,
-      method: select.dataset.scenarioMethod,
-      name: select.value || null,
+      url: button.dataset.scenarioUrl,
+      method: button.dataset.scenarioMethod,
+      name: button.dataset.scenarioName || null,
     });
   });
 });
-document.querySelectorAll('select[data-scenario-global]').forEach(function (select) {
-  select.addEventListener('change', function () { mockrPin({ name: select.value || null }); });
+document.querySelectorAll('button[data-scenario-global]').forEach(function (button) {
+  button.addEventListener('click', function () { mockrPin({ name: button.dataset.scenarioName || null }); });
 });
 document.querySelectorAll('button[data-clear-pins]').forEach(function (button) {
   button.addEventListener('click', function () {
@@ -256,9 +257,10 @@ export function renderLandingPage(endpoints: InternalEndpoint[], state?: Landing
   details { margin: .35rem 0; }
   summary { cursor: pointer; font-weight: 600; }
   summary .desc { font-weight: 400; }
-  select.pin { font: 12px system-ui, sans-serif; border: 1px solid #ddd; border-radius: 3px; padding: .1rem .2rem; background: #fff; }
   .badge { font: 11px system-ui, sans-serif; color: #fff; background: #690; border-radius: 3px; padding: .05rem .3rem; }
-  .global-pin { color: #777; display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
+  li.site { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+  li.site code { flex: 0 1 auto; }
+  button.scenario.clear { margin-left: .5rem; color: #b00; }
 </style>
 </head>
 <body>

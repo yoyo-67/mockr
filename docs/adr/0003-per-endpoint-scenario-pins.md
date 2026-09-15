@@ -59,7 +59,7 @@ Grouping is presentation and addressing metadata only — it never changes match
 
 ### 4. `/__mockr/` surface
 
-- **Request scenarios** render as one `<details>` section per group, each row = verb + URL + a `<select>` of that site's scenarios (`none` plus the declared names), current pin selected. Changing a select pins that endpoint. A "Clear all pins" control hits `DELETE`.
+- **Request scenarios** render as one `<details>` section per group, each row = verb + URL + a button per scenario that site declares (`none` plus the declared names), the pinned one marked `active`. Clicking a button pins that endpoint. The global fallback gets its own button row, next to a "Clear all pins" control that hits `DELETE`.
 - **Mocked routes** are grouped by the same domains.
 - **`GET /__mockr/state`** returns the machine-readable view — active config scenario, global pin, and every scenario site with its group, declared names, and current pin — so tests and scripts read state without scraping HTML.
 
@@ -68,4 +68,4 @@ Grouping is presentation and addressing metadata only — it never changes match
 - Scenario names no longer need prefixes; existing prefixed names keep working.
 - `POST /__mockr/request-scenario { name }` keeps its meaning (global fallback), so 0.4.x consumers are unaffected.
 - `mockGroup()` gains an optional options argument; calling it with no arguments is unchanged.
-- The landing page's request-scenario markup changes from buttons to selects, so anything asserting on that markup must be updated.
+- The landing page keeps buttons, but each one now carries `data-scenario-url` / `data-scenario-method` / `data-scenario-name` instead of a single `data-request-scenario`, so anything asserting on that markup must be updated.

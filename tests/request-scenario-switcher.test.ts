@@ -50,8 +50,8 @@ describe('per-endpoint scenario names are discoverable', () => {
     const server = await serve();
     const html = await (await fetch(`${server.url}/__mockr/`)).text();
     expect(html).toContain('data-scenario-url="/api/users"');
-    expect(html).toContain('<option value="empty">empty</option>');
-    expect(html).toContain('<option value="down">down</option>');
+    expect(html).toContain('data-scenario-name="empty"');
+    expect(html).toContain('data-scenario-name="down"');
   });
 
   it('omits the section when no endpoint declares scenarios', async () => {
@@ -106,8 +106,9 @@ describe('POST /__mockr/request-scenario pins a scenario server-wide', () => {
     const server = await serve();
     await pin(server.url, 'empty');
     const html = await (await fetch(`${server.url}/__mockr/`)).text();
-    const globalSelect = html.slice(html.indexOf('data-scenario-global'));
-    expect(globalSelect).toContain('<option value="empty" selected>empty</option>');
+    expect(html).toContain(
+      '<button type="button" class="scenario active" data-scenario-global="1" data-scenario-name="empty">empty</button>',
+    );
   });
 
   it('rejects a name no endpoint declares', async () => {
