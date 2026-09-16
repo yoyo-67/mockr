@@ -129,3 +129,20 @@ describe('generateOpenApi — edge cases', () => {
     expect(Object.keys(doc.paths['/api/lazy'])).toEqual(['get']);
   });
 });
+
+describe('operation tags', () => {
+  it('tags every operation with its derived group, so tooling can filter by domain', () => {
+    const doc = generateOpenApi(
+      [ep({ url: '/api/todos', isData: true, listHandle: { data: [] } }), ep({ url: '/api/users/:id', isData: true, listHandle: { data: [] } })],
+      { serverUrl: 'http://localhost:3000' },
+    ) as never as {
+      paths: Record<string, Record<string, { tags?: string[] }>>;
+      tags?: Array<{ name: string }>;
+    };
+
+    expect(doc.paths['/api/todos'].get.tags).toEqual(['todos']);
+    expect(doc.paths['/api/users/{id}'].get.tags).toEqual(['users']);
+    expect(doc.tags?.map((tag) => tag.name).sort()).toEqual(['todos', 'users']);
+  });
+});
+

@@ -118,6 +118,12 @@ describe('multi-page UI', () => {
     expect(body).toContain('data-role="body"');
   });
 
+  it('console page can filter operations by group', async () => {
+    const server = await serve();
+    const { body } = await get(server, '/__mockr/ui/console');
+    expect(body).toContain('data-role="group-filter"');
+  });
+
   it('traffic page subscribes to the request-log stream', async () => {
     const server = await serve();
     const { body } = await get(server, '/__mockr/ui/traffic');

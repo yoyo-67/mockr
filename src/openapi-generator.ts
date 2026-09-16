@@ -1,6 +1,7 @@
 import type { InternalEndpoint } from './control-routes.js';
 import type { ParseableSchema } from './types.js';
 import { LIST_CRUD, RECORD_CRUD, type CrudOp } from './crud-matrix.js';
+import { deriveGroup } from './scenario-registry.js';
 
 /**
  * Generates an OpenAPI 3.1 document from the live endpoint registry, mirroring
@@ -131,8 +132,16 @@ function schemasFor(ep: InternalEndpoint, verb: string): { body?: ParseableSchem
 export function generateOpenApi(endpoints: InternalEndpoint[], opts: GenerateOptions): JsonObject {
   const paths: Record<string, JsonObject> = {};
 
-  const setOp = (oaPath: string, verb: string, params: JsonObject[], schemas: { body?: ParseableSchema; query?: ParseableSchema }, statuses: number[] = [200]): void => {
+  // Every operation carries its endpoint's domain as a tag: Swagger UI groups by
+  // it for free, and the control panel's console filters by it.
+  const tagNames = new Set<string>();
+
+  const setOp = (oaPath: string, verb: string, params: JsonObject[], schemas: { body?: ParseableSchema; query?: ParseableSchema }, statuses: number[] = [200], group?: string): void => {
     const operation: JsonObject = {};
+    if (group) {
+      operation.tags = [group];
+      tagNames.add(group);
+    }
     const allParams = [...params, ...queryParameters(schemas.query)];
     if (allParams.length) operation.parameters = allParams;
     if (BODY_VERBS.has(verb)) {
@@ -155,13 +164,14 @@ export function generateOpenApi(endpoints: InternalEndpoint[], opts: GenerateOpt
 
     const oaPath = toOpenApiPath(ep.url);
     const params = pathParameters(ep.url);
+    const group = deriveGroup(ep.url);
 
     if (ep.isData) {
       const shape = dataShape(ep, opts.recordHandles);
       if (shape === 'unknown') {
         // Un-accessed loader store — list-vs-record not yet knowable. Emit only
         // the safe base GET rather than a misleading synthesized item path.
-        setOp(oaPath, 'GET', params, {});
+        setOp(oaPath, 'GET', params, {}, [200], group);
         continue;
       }
       const matrix: readonly CrudOp[] = shape === 'list' ? LIST_CRUD : RECORD_CRUD;
@@ -170,19 +180,20 @@ export function generateOpenApi(endpoints: InternalEndpoint[], opts: GenerateOpt
       for (const op of matrix) {
         // default CRUD doesn't validate bodies — mutation verbs get a generic body.
         // Item ops address a specific `{id}` that may not exist → also document 404.
-        if (op.scope === 'item') setOp(itemPath, op.verb, itemParams, {}, [op.status, 404]);
-        else setOp(oaPath, op.verb, params, {}, [op.status]);
+        if (op.scope === 'item') setOp(itemPath, op.verb, itemParams, {}, [op.status, 404], group);
+        else setOp(oaPath, op.verb, params, {}, [op.status], group);
       }
       continue;
     }
 
-    for (const verb of declaredVerbs(ep)) setOp(oaPath, verb, params, schemasFor(ep, verb));
+    for (const verb of declaredVerbs(ep)) setOp(oaPath, verb, params, schemasFor(ep, verb), [200], group);
   }
 
   return {
     openapi: '3.1.0',
     info: { title: 'mockr', version: '0.0.0' },
     servers: [{ url: opts.serverUrl }],
+    ...(tagNames.size ? { tags: [...tagNames].sort().map((name) => ({ name })) } : {}),
     paths,
   };
 }

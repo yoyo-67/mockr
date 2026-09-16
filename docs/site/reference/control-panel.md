@@ -20,7 +20,9 @@ http://localhost:3000/__mockr/
 
 The console builds its form from `GET /__mockr/openapi.json`: path params, query params and a
 sample JSON body generated from the endpoint's own request schema (zod 4 `toJSONSchema()`), so
-there is no second description of the surface to keep in sync. `Copy as curl` gives you the same
+there is no second description of the surface to keep in sync. Operations are picked from a
+filtered list — type to search, or narrow to one **group** (the domain mockr derives from the
+URL, exported as the operation's OpenAPI `tag`, which also groups Swagger UI). `Copy as curl` gives you the same
 request for a terminal, and the last 20 sends are kept in the browser.
 
 ## Runtime control APIs
@@ -96,7 +98,7 @@ pin, and the runtime global delay/fault.
 
 ```http
 GET /__mockr/endpoints     → registry as JSON (url, verbs, type, enabled, delay, fault, group)
-GET /__mockr/openapi.json  → OpenAPI 3.1 export of the served surface
+GET /__mockr/openapi.json  → OpenAPI 3.1 export (each operation tagged with its group)
 GET /__mockr/swagger       → Swagger UI over that export
 GET /__mockr/state         → scenario state
 ```

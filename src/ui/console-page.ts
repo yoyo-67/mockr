@@ -20,6 +20,7 @@ const BODY = `
         <span>Operation <span class="muted" data-role="operation-count"></span></span>
         <input data-role="operation-search" type="search" placeholder="Filter operations — path or verb  (press /)" autocomplete="off">
       </label>
+      <div class="row" data-role="group-filter" style="margin:-.2rem 0 .5rem"></div>
       <div class="picker" data-role="operation-list"></div>
     </div>
 
@@ -73,9 +74,11 @@ var visible = [];
 var selectedIndex = -1;
 var activeIndex = 0;
 var method = 'GET';
+var group = '';
 var els = {
   search: document.querySelector('[data-role="operation-search"]'),
   list: document.querySelector('[data-role="operation-list"]'),
+  groups: document.querySelector('[data-role="group-filter"]'),
   count: document.querySelector('[data-role="operation-count"]'),
   methods: document.querySelector('[data-role="method-picker"]'),
   path: document.querySelector('[data-role="path"]'),
@@ -91,6 +94,16 @@ var els = {
 var METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
 var BODY_METHODS = { POST: 1, PUT: 1, PATCH: 1 };
 var HISTORY_KEY = 'mockr.console.history';
+
+/** Grows a textarea to fit its content, capped so the form stays scrollable. */
+function autosize(area) {
+  // The stylesheet's min-height is only a starting size — drop it so a short
+  // body sits in a short box rather than a half-empty one.
+  area.style.minHeight = '0px';
+  area.style.height = 'auto';
+  var lineHeight = 18;
+  area.style.height = Math.max(lineHeight * 2, Math.min(area.scrollHeight + 2, Math.round(window.innerHeight * 0.6))) + 'px';
+}
 
 /** JSON Schema → a plausible sample value, so the body field starts filled. */
 function sampleFrom(schema, depth) {
@@ -133,6 +146,34 @@ function sampleFrom(schema, depth) {
   return out;
 }
 
+/**
+ * Domain of an operation. The export tags every operation with the group mockr
+ * derived from its URL, so the picker groups exactly the way the Routes page
+ * and the scenario pins do.
+ */
+function groupOf(op) {
+  return (op.op && op.op.tags && op.op.tags[0]) || 'ungrouped';
+}
+
+function renderGroups() {
+  var counts = {};
+  operations.forEach(function (op) {
+    var name = groupOf(op);
+    counts[name] = (counts[name] || 0) + 1;
+  });
+  var names = Object.keys(counts).sort();
+  if (names.length < 2) { els.groups.innerHTML = ''; return; }
+
+  els.groups.innerHTML = '<span class="muted" style="font-size:12px">Group</span>' +
+    '<div class="segmented">' +
+    ['', ...names].map(function (name) {
+      var label = name === '' ? 'all (' + operations.length + ')' : name + ' (' + counts[name] + ')';
+      return '<button type="button" data-group="' + mockr.esc(name) + '"' +
+        (name === group ? ' class="active"' : '') + '>' + mockr.esc(label) + '</button>';
+    }).join('') +
+    '</div>';
+}
+
 function collectOperations(doc) {
   var result = [];
   var paths = doc.paths || {};
@@ -162,12 +203,14 @@ function setMethod(next) {
 function renderList() {
   var needle = els.search.value.trim().toLowerCase();
   visible = operations.filter(function (op) {
+    if (group && groupOf(op) !== group) return false;
     return !needle || (op.method + ' ' + op.path).toLowerCase().indexOf(needle) !== -1;
   });
-  els.count.textContent = '(' + visible.length + (needle ? ' of ' + operations.length : '') + ')';
+  var filtered = needle || group;
+  els.count.textContent = '(' + visible.length + (filtered ? ' of ' + operations.length : '') + ')';
 
   if (!visible.length) {
-    els.list.innerHTML = '<div class="empty">No operation matches — type a path below instead.</div>';
+    els.list.innerHTML = '<div class="empty">No operation matches' + (group ? ' in ' + mockr.esc(group) : '') + ' — type a path below instead.</div>';
     return;
   }
   if (activeIndex >= visible.length) activeIndex = 0;
@@ -205,6 +248,7 @@ function buildFields(op) {
   var wantsBody = !!BODY_METHODS[method];
   els.bodyField.hidden = !wantsBody;
   els.body.value = wantsBody ? mockr.pretty(sampleFrom(schema || { type: 'object' })) : '';
+  autosize(els.body);
   els.hint.textContent = schema && schema.properties ? 'fields generated from the endpoint schema' : '';
 }
 
@@ -345,6 +389,7 @@ function renderHistory() {
       els.path.value = item.path;
       els.headers.value = item.headers || els.headers.value;
       els.body.value = item.body || '';
+      autosize(els.body);
       els.params.innerHTML = '';
     });
   });
@@ -355,9 +400,11 @@ function renderHistory() {
 async function load() {
   renderMethods();
   els.headers.value = 'Content-Type: application/json';
+  autosize(els.headers);
 
   var doc = await mockr.api('/__mockr/openapi.json');
   operations = collectOperations(doc);
+  renderGroups();
 
   var params = new URLSearchParams(location.search);
   var wantedPath = params.get('path');
@@ -390,6 +437,18 @@ els.search.addEventListener('keydown', function (event) {
   }
   if (event.key === 'Enter') { event.preventDefault(); choose(visible[activeIndex]); }
 });
+
+els.groups.addEventListener('click', function (event) {
+  var button = event.target.closest('button[data-group]');
+  if (!button) return;
+  group = button.getAttribute('data-group');
+  activeIndex = 0;
+  renderGroups();
+  renderList();
+});
+
+els.body.addEventListener('input', function () { autosize(els.body); });
+els.headers.addEventListener('input', function () { autosize(els.headers); });
 
 els.methods.addEventListener('click', function (event) {
   var button = event.target.closest('button[data-method]');
