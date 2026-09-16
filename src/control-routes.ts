@@ -4,7 +4,7 @@ import { resolve, relative } from 'node:path';
 import type { Recorder } from './recorder.js';
 import type { MemorySessionStore, FilterCategory } from './memory-session.js';
 import type { MatchFn } from './router.js';
-import type { MockrRequest, HandlerResult, HandlerContext, ParseableSchema, EndpointDelay } from './types.js';
+import type { MockrRequest, HandlerResult, HandlerContext, ParseableSchema, EndpointDelay, FaultConfig } from './types.js';
 import type { HandlerSpec } from './handler.js';
 import type { ListHandle } from './list-handle.js';
 import { createListHandle } from './list-handle.js';
@@ -13,7 +13,13 @@ import type { WsRuntime } from './ws-runtime.js';
 import { createMatcher } from './router.js';
 import { generateInterface, urlToFileName, urlToTypeName } from './type-generator.js';
 import { generateOpenApi } from './openapi-generator.js';
-import { renderLandingPage } from './landing-page.js';
+import { deriveGroup } from './scenario-registry.js';
+import { renderOverviewPage } from './ui/overview-page.js';
+import { renderRoutesPage } from './ui/routes-page.js';
+import { renderConsolePage } from './ui/console-page.js';
+import { renderTrafficPage } from './ui/traffic-page.js';
+import { renderScenariosPage } from './ui/scenarios-page.js';
+import { renderSettingsPage } from './ui/settings-page.js';
 import type { ScenarioSiteState } from './scenario-registry.js';
 import { renderSwaggerPage } from './swagger-page.js';
 import { sendCorsJson, handleCorsOptions } from './http-utils.js';
@@ -62,6 +68,11 @@ export interface InternalEndpoint {
   delay?: EndpointDelay;
   /** Original `delay` declared in the config; used to restore on scenario switch / reset. */
   baselineDelay?: EndpointDelay;
+  /**
+   * Runtime fault injection for this endpoint (`PUT /__mockr/endpoints/:url/fault`).
+   * Wins over the global fault, never additive. Cleared by a reset.
+   */
+  fault?: FaultConfig;
   /** WebSocket runtime when the endpoint was declared with `ws: ws({...})`. */
   wsRuntime?: WsRuntime;
   /**
@@ -116,6 +127,23 @@ interface ControlRoutesConfig {
   recordHandles: Map<InternalEndpoint, RecordHandle<object>>;
 }
 
+
+
+/** HTML response with the same CORS header every control route sends. */
+function sendHtml(res: ServerResponse, html: string): void {
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Access-Control-Allow-Origin': '*' });
+  res.end(html);
+}
+
+/** Verbs an endpoint actually serves, as the UI lists them. */
+export function endpointVerbs(ep: InternalEndpoint): string[] {
+  if (ep.wsRuntime) return ['WS'];
+  if (ep.methods) return Object.keys(ep.methods).map((v) => v.toUpperCase());
+  if (ep.isData) return ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
+  if (ep.isHandler && ep.method) return [ep.method.toUpperCase()];
+  return [(ep.method || 'GET').toUpperCase()];
+}
+
 /**
  * Handles all `/__mockr/*` control routes. Returns true if the route was handled.
  */
@@ -128,7 +156,7 @@ export async function handleControlRoute(
 ): Promise<boolean> {
   const {
     recorder, endpoints, mocksDir, serverFile, scenarios, activeScenario, memorySessions, recordHandles,
-    requestScenarios, pinnedRequestScenario, scenarioSites,
+    pinnedRequestScenario, scenarioSites,
   } = config;
 
   // Scenario switching
@@ -136,26 +164,42 @@ export async function handleControlRoute(
     return false; // handled separately in server.ts
   }
 
-  // Landing page — bare-minimum HTML index of internal APIs + mock routes.
+  // UI — overview at `/__mockr/`, one page per section under `/__mockr/ui/`.
   if ((path === '/__mockr' || path === '/__mockr/') && method === 'GET') {
-    const html = renderLandingPage(endpoints, {
+    sendHtml(res, renderOverviewPage(endpoints, {
       scenarios: Object.keys(scenarios),
       activeScenario,
-      requestScenarios,
-      pinnedRequestScenario,
-      scenarioSites,
-    });
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Access-Control-Allow-Origin': '*' });
-    res.end(html);
+      pinnedSites: scenarioSites.filter((site) => site.pinned !== null).length,
+    }));
+    return true;
+  }
+
+  if (path.startsWith('/__mockr/ui/') && method === 'GET') {
+    const page = path.slice('/__mockr/ui/'.length).replace(/\/$/, '');
+    const html =
+      page === 'routes' ? renderRoutesPage()
+      : page === 'console' ? renderConsolePage()
+      : page === 'traffic' ? renderTrafficPage()
+      : page === 'settings' ? renderSettingsPage()
+      : page === 'scenarios' ? renderScenariosPage({
+          scenarios: Object.keys(scenarios),
+          activeScenario,
+          scenarioSites,
+          pinnedRequestScenario,
+        })
+      : null;
+    if (html === null) {
+      sendCorsJson(res, 404, { error: `Unknown UI page: ${page}` });
+      return true;
+    }
+    sendHtml(res, html);
     return true;
   }
 
   // Swagger UI — HTML shell that loads Swagger UI from a CDN and renders the
   // live /__mockr/openapi.json export (standalone-tool escape hatch). See CONTEXT.md.
   if (path === '/__mockr/swagger' && method === 'GET') {
-    const html = renderSwaggerPage();
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Access-Control-Allow-Origin': '*' });
-    res.end(html);
+    sendHtml(res, renderSwaggerPage());
     return true;
   }
 
@@ -235,6 +279,30 @@ export async function handleControlRoute(
     return true;
   }
 
+  // GET /__mockr/endpoints — the registry as JSON. Recorder-independent: the
+  // UI and external tooling need the endpoint list whether or not recording
+  // is switched on.
+  if (path === '/__mockr/endpoints' && method === 'GET') {
+    const list = endpoints.map(ep => {
+      const url = typeof ep.url === 'string' ? ep.url : ep.url.source;
+      return {
+        url,
+        method: ep.method?.toUpperCase() || 'ALL',
+        verbs: endpointVerbs(ep),
+        type: ep.wsRuntime ? 'ws' : ep.isData ? 'data' : ep.isHandler ? 'handler' : 'static',
+        enabled: !ep.disabled,
+        itemCount: ep.isData && ep.listHandle ? ep.listHandle.data.length : null,
+        filePath: ep.filePath || null,
+        delay: ep.delay ?? null,
+        fault: ep.fault ?? null,
+        group: deriveGroup(url),
+        hasParams: /:[A-Za-z0-9_]+/.test(url),
+      };
+    });
+    sendCorsJson(res, 200, list);
+    return true;
+  }
+
   if (!recorder) {
     sendCorsJson(res, 400, { error: 'Recorder not enabled. Use --recorder flag or recorder config option.' });
     return true;
@@ -309,20 +377,6 @@ export async function handleControlRoute(
   // POST /__mockr/map
   if (path === '/__mockr/map' && method === 'POST') {
     await handleMap(body, res, recorder, endpoints, mocksDir, serverFile, recordHandles);
-    return true;
-  }
-
-  // GET /__mockr/endpoints
-  if (path === '/__mockr/endpoints' && method === 'GET') {
-    const list = endpoints.map(ep => ({
-      url: typeof ep.url === 'string' ? ep.url : ep.url.source,
-      method: ep.method?.toUpperCase() || 'ALL',
-      type: ep.isData ? 'data' : ep.isHandler ? 'handler' : 'static',
-      enabled: !ep.disabled,
-      itemCount: ep.isData && ep.listHandle ? ep.listHandle.data.length : null,
-      filePath: ep.filePath || null,
-    }));
-    sendCorsJson(res, 200, list);
     return true;
   }
 

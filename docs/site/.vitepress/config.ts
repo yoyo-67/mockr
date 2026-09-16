@@ -54,6 +54,7 @@ export default defineConfig({
             { text: 'Proxy & forward', link: '/reference/proxy' },
             { text: 'Verify', link: '/reference/verify' },
             { text: 'Recorder', link: '/reference/recorder' },
+            { text: 'Control panel', link: '/reference/control-panel' },
             { text: 'CLI', link: '/reference/cli' },
             { text: 'Config', link: '/reference/config' },
           ],

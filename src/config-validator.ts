@@ -20,6 +20,33 @@ const KNOWN_KEYS = new Set([
 ]);
 
 /**
+ * Pure check for a `fault` value. Returns the first error message, or `null`
+ * when the value is a usable `FaultConfig`. Shared by the HTTP control routes
+ * so global and per-endpoint faults reject identically.
+ */
+export function checkFaultValue(value: unknown): string | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return 'fault must be an object { rate, status?, body? }';
+  }
+  const fault = value as { rate?: unknown; status?: unknown };
+  if (typeof fault.rate !== 'number' || !Number.isFinite(fault.rate)) {
+    return 'fault.rate must be a finite number between 0 and 1';
+  }
+  if (fault.rate < 0 || fault.rate > 1) {
+    return `fault.rate must be between 0 and 1 (got ${fault.rate})`;
+  }
+  if (fault.status !== undefined) {
+    if (typeof fault.status !== 'number' || !Number.isInteger(fault.status)) {
+      return 'fault.status must be an integer HTTP status';
+    }
+    if (fault.status < 100 || fault.status > 599) {
+      return `fault.status must be between 100 and 599 (got ${fault.status})`;
+    }
+  }
+  return null;
+}
+
+/**
  * Pure check for a `delay` value. Returns the first error message, or `null`
  * if the value is acceptable. Used by both boot-time config validation and
  * runtime `setDelay()` so the rules stay in lockstep.

@@ -17,6 +17,8 @@ import type {
 import type { EndpointHandle } from './endpoint-handle.js';
 import { createListHandle } from './list-handle.js';
 import { createRecordHandle, type RecordHandle } from './record-handle.js';
+import { createRequestLog, type RequestLogDraft } from './request-log.js';
+import { handleRuntimeControl } from './control-runtime.js';
 import { createEndpointHandle } from './endpoint-handle.js';
 import { isHandlerSpec } from './handler.js';
 import { isWsSpec } from './ws.js';
@@ -25,7 +27,7 @@ import { isFileRef, getFilePath } from './file.js';
 import { createMatcher } from './router.js';
 import { createRecorder, type Recorder } from './recorder.js';
 import { createMemorySessionStore, type MemorySessionStore } from './memory-session.js';
-import { parseQuery, getPath, readBody, parseBody, sendJson, sendRaw, sendFile } from './http-utils.js';
+import { parseQuery, getPath, getQueryString, readBody, parseBody, sendJson, sendRaw, sendFile } from './http-utils.js';
 import { handleControlRoute, type InternalEndpoint, type DataPartition } from './control-routes.js';
 import { validateConfig, formatErrors, checkDelayValue } from './config-validator.js';
 import {
@@ -175,6 +177,17 @@ export async function mockr<TEndpoints = Record<string, unknown>>(
 
   const endpoints: InternalEndpoint[] = [];
   const middlewares: Middleware[] = [...(config.middleware || [])];
+  /**
+   * Runtime global delay set over HTTP (`PUT /__mockr/delay`). The controllable
+   * twin of the `delay()` middleware: applies to every request that is not a
+   * control route, and is overridden by a matched per-route delay (never
+   * additive, same rule as ADR-0001). `undefined` = unset.
+   */
+  let runtimeGlobalDelay: EndpointDelay | undefined;
+  /** Runtime global fault injection set over HTTP (`PUT /__mockr/fault`). */
+  let runtimeGlobalFault: import('./types.js').FaultConfig | null = null;
+  /** Ring buffer behind `/__mockr/requests` and its SSE stream. */
+  const requestLog = createRequestLog();
   const scenarios = config.scenarios || {};
   // Per-request scenario names declared across every verb spec, in declaration
   // order. Collected from the defs (not the live endpoints) because the
@@ -626,6 +639,26 @@ export async function mockr<TEndpoints = Record<string, unknown>>(
     return undefined;
   }
 
+  /**
+   * Everything a reset restores: endpoint stores, swapped handlers, per-route
+   * delay/fault, scenario pins and the runtime global delay/fault. Shared by
+   * `server.reset()` and `POST /__mockr/reset` so the two can never drift.
+   */
+  function resetAll() {
+    for (const ep of endpoints) {
+      if (ep.listHandle) ep.listHandle.reset();
+      const rec = recordHandles.get(ep);
+      if (rec) rec.reset();
+      ep.activeHandler = ep.handlerFn;
+      ep.delay = ep.baselineDelay;
+      ep.fault = undefined;
+    }
+    scenarioPins.clearAll();
+    pinnedRequestScenario = null;
+    runtimeGlobalDelay = undefined;
+    runtimeGlobalFault = null;
+  }
+
   // Scenarios
   function applyScenario(name: string) {
     // Drop existing ws connections so old per-connection state does not leak
@@ -982,6 +1015,15 @@ export async function mockr<TEndpoints = Record<string, unknown>>(
     const reqContentType = typeof reqHeaders['content-type'] === 'string' ? (reqHeaders['content-type'] as string) : undefined;
     const body = parseBody(rawBody, reqContentType);
 
+    // Request log draft — control routes are never logged (the inspector must
+    // not show its own polling). Sealed on response finish so short-circuited
+    // requests (fault, middleware, proxy) land in the log too.
+    const logDraft: RequestLogDraft | null =
+      path === '/__mockr' || path.startsWith('/__mockr/')
+        ? null
+        : requestLog.begin({ method, path, query: getQueryString(fullUrl), requestBody: body });
+    if (logDraft) res.on('finish', () => requestLog.finish(logDraft, res.statusCode));
+
     // Whether the request selected a scenario itself. Captured before the
     // global pin injects one, because both pins are defaults that only apply
     // when the request named nothing.
@@ -1095,11 +1137,32 @@ export async function mockr<TEndpoints = Record<string, unknown>>(
         ({ file: true as const, path, status: opts?.status, headers: opts?.headers }),
     };
 
-    // Expose current proxy target so external tooling (dev-server probes,
-    // browser extensions) can discover what mockr is actually forwarding to
-    // without parsing the user's serverMocker config.
-    if (path === '/__mockr/target' && method === 'GET') {
-      return sendJson(res, 200, { target: proxyTarget ?? null });
+    // Runtime control surface: delay, fault injection, request log (+ SSE),
+    // reset, proxy target, and direct store read/write. Serves
+    // `GET /__mockr/target` too, so external tooling (dev-server probes,
+    // browser extensions) still discovers the live target without parsing the
+    // user's config.
+    if (
+      handleRuntimeControl(path, method, body, req, res, {
+        endpoints,
+        recordHandles,
+        requestLog,
+        getGlobalDelay: () => runtimeGlobalDelay,
+        setGlobalDelay: (value) => { runtimeGlobalDelay = value; },
+        getGlobalFault: () => runtimeGlobalFault,
+        setGlobalFault: (value) => { runtimeGlobalFault = value; },
+        getProxyTarget: () => proxyTarget,
+        setProxyTarget: (nameOrUrl) => {
+          if (nameOrUrl === null) { proxyTarget = null; proxyEnabled = false; return; }
+          proxyTarget = proxyTargets && nameOrUrl in proxyTargets ? proxyTargets[nameOrUrl] : nameOrUrl;
+          proxyEnabled = true;
+        },
+        getProxyTargets: () => proxyTargets,
+        isProxyEnabled: () => proxyEnabled,
+        reset: resetAll,
+      })
+    ) {
+      return;
     }
 
     // Scenario switching
@@ -1184,10 +1247,13 @@ export async function mockr<TEndpoints = Record<string, unknown>>(
     // gating). Only enabled, non-WS endpoints participate — disabled endpoints
     // fall through to proxy with no artificial wait per ADR-0001.
     let matchedDelay: import('./types.js').EndpointDelay | undefined;
+    let matchedFault: import('./types.js').FaultConfig | undefined;
+    let matchedEndpointUrl: string | null = null;
     for (const ep of endpoints) {
       if (ep.disabled) continue;
       if (ep.wsRuntime) continue;
-      if (ep.delay === undefined) continue;
+      if (matchedDelay !== undefined && matchedFault !== undefined) break;
+      if (ep.delay === undefined && ep.fault === undefined && matchedEndpointUrl !== null) continue;
       const routeMatch = ep.matcher(path);
       const epUrlStr = typeof ep.url === 'string' ? ep.url : null;
       const urlMatches =
@@ -1199,8 +1265,19 @@ export async function mockr<TEndpoints = Record<string, unknown>>(
       } else if (ep.method && ep.method.toUpperCase() !== method) {
         continue;
       }
-      matchedDelay = ep.delay;
-      break;
+      // First matching endpoint names the route in the request log; delay and
+      // fault are each taken from the first match that declares one.
+      matchedEndpointUrl ??= epUrlStr ?? (typeof ep.url === 'string' ? ep.url : ep.url.source);
+      if (matchedDelay === undefined && ep.delay !== undefined) matchedDelay = ep.delay;
+      if (matchedFault === undefined && ep.fault !== undefined) matchedFault = ep.fault;
+    }
+    if (logDraft) logDraft.endpoint = matchedEndpointUrl;
+
+    // A runtime global delay fills in wherever no route-level delay matched —
+    // including proxied and 404 requests, matching the `delay()` middleware it
+    // stands in for.
+    if (matchedDelay === undefined && runtimeGlobalDelay !== undefined) {
+      matchedDelay = runtimeGlobalDelay;
     }
 
     // Pre-middleware (skip global `delay`-named middleware when route-level
@@ -1222,6 +1299,22 @@ export async function mockr<TEndpoints = Record<string, unknown>>(
       const rounded = Math.round(ms);
       if (rounded > 0) await new Promise((r) => setTimeout(r, rounded));
       appliedDelayMs = rounded;
+    }
+
+    if (logDraft) logDraft.delayMs = appliedDelayMs;
+
+    // Fault injection fires after the delay (slow, then broken) and before any
+    // dispatch. A per-endpoint fault wins over the global one, never additive.
+    const activeFault = matchedFault ?? runtimeGlobalFault ?? null;
+    if (activeFault && activeFault.rate > 0 && Math.random() < activeFault.rate) {
+      const faultStatus = activeFault.status ?? 500;
+      const faultBody = activeFault.body ?? { error: 'Injected fault' };
+      if (logDraft) { logDraft.source = 'fault'; logDraft.responseBody = faultBody; }
+      console.log(`  fault ${method.padEnd(6)} ${faultStatus} ${fullUrl}`);
+      return sendJson(res, faultStatus, faultBody, {
+        'X-Mockr-Fault': 'injected',
+        ...(appliedDelayMs !== null ? { 'X-Mockr-Delay': String(appliedDelayMs) } : {}),
+      });
     }
 
     let handlerResult: HandlerResult | null = null;
@@ -1452,6 +1545,10 @@ export async function mockr<TEndpoints = Record<string, unknown>>(
     const status = handlerResult.status || 200;
     const ms = (performance.now() - start).toFixed(0);
     if (source === 'mock' && forwardUsed) source = 'fwd';
+    if (logDraft) {
+      logDraft.source = source;
+      logDraft.responseBody = 'file' in handlerResult ? { file: handlerResult.path } : handlerResult.body;
+    }
     const tag = source === 'mock' ? 'mock' : source === 'proxy' ? '  ->' : source === 'fwd' ? ' fwd' : ' 404';
     console.log(`  ${tag}  ${method.padEnd(6)} ${status} ${fullUrl} ${ms}ms`);
 
@@ -1541,15 +1638,7 @@ export async function mockr<TEndpoints = Record<string, unknown>>(
         use(middleware: Middleware) { middlewares.push(middleware); },
         async scenario(name: string) { applyScenario(name); },
         async reset() {
-          for (const ep of endpoints) {
-            if (ep.listHandle) ep.listHandle.reset();
-            const rec = recordHandles.get(ep);
-            if (rec) rec.reset();
-            ep.activeHandler = ep.handlerFn;
-            ep.delay = ep.baselineDelay;
-          }
-          scenarioPins.clearAll();
-          pinnedRequestScenario = null;
+          resetAll();
         },
         async save(savePath: string) {
           const snapshot: Record<string, unknown> = {};

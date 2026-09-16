@@ -2,6 +2,12 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 
+/** Raw query string of a request URL, without the leading `?` ('' when none). */
+export function getQueryString(url: string): string {
+  const q = url.indexOf('?');
+  return q === -1 ? '' : url.slice(q + 1);
+}
+
 export function parseQuery(url: string): Record<string, string | string[]> {
   const idx = url.indexOf('?');
   if (idx === -1) return {};

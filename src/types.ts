@@ -131,6 +131,21 @@ export type MethodMap<_TEndpoints = unknown> = Partial<
  */
 export type EndpointDelay = number | { min: number; max: number };
 
+/**
+ * Runtime fault injection: fail a share of requests with a canned response.
+ * Set globally (`PUT /__mockr/fault`) or per endpoint
+ * (`PUT /__mockr/endpoints/:url/fault`); a per-endpoint fault wins over the
+ * global one (never additive, same rule as `delay`).
+ */
+export interface FaultConfig {
+  /** Share of requests to fail, 0..1. `0` disables. */
+  rate: number;
+  /** Status served on a fired fault. Defaults to 500. */
+  status?: number;
+  /** Body served on a fired fault. Defaults to `{ error: 'Injected fault' }`. */
+  body?: unknown;
+}
+
 export type EndpointDef<TEndpoints = Record<string, unknown>> =
   | {
       url: string | RegExp;

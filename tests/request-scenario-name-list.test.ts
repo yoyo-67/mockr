@@ -41,9 +41,9 @@ const pin = (url: string, name: string | null) =>
   });
 
 describe('scenarios declared as a name list', () => {
-  it('lists the declared names on the landing page', async () => {
+  it('lists the declared names on the scenarios page', async () => {
     const server = await serve();
-    const html = await (await fetch(`${server.url}/__mockr/`)).text();
+    const html = await (await fetch(`${server.url}/__mockr/ui/scenarios`)).text();
     for (const name of NAMES) expect(html).toContain(`data-scenario-name="${name}"`);
   });
 

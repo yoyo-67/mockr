@@ -212,9 +212,9 @@ describe('domain grouping', () => {
     expect(def.group).toBeUndefined();
   });
 
-  it('renders one section per group on the landing page', async () => {
+  it('renders one section per group on the scenarios page', async () => {
     const server = await serve();
-    const html = await (await fetch(`${server.url}/__mockr/`)).text();
+    const html = await (await fetch(`${server.url}/__mockr/ui/scenarios`)).text();
 
     expect(html).toContain('data-group="broadcast"');
     expect(html).toContain('data-group="chat"');
@@ -226,7 +226,7 @@ describe('domain grouping', () => {
     const server = await serve();
     await pin(server.url, { url: HISTORY_URL, method: 'GET', name: 'empty' });
 
-    const html = await (await fetch(`${server.url}/__mockr/`)).text();
+    const html = await (await fetch(`${server.url}/__mockr/ui/scenarios`)).text();
     expect(html).toContain(
       `<button type="button" class="scenario active" data-scenario-url="${HISTORY_URL}" data-scenario-method="GET" data-scenario-name="empty">empty</button>`,
     );
