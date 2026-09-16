@@ -4,8 +4,6 @@ import './styles.css';
 import { ToastHost } from './components/toast.js';
 import { OverviewPage } from './pages/OverviewPage.js';
 import { RoutesPage } from './pages/RoutesPage.js';
-import { ConsolePage } from './pages/ConsolePage.js';
-import { TrafficPage } from './pages/TrafficPage.js';
 import { ScenariosPage } from './pages/ScenariosPage.js';
 import { SettingsPage } from './pages/SettingsPage.js';
 
@@ -18,8 +16,6 @@ import { SettingsPage } from './pages/SettingsPage.js';
 const PAGES: Record<string, () => React.JSX.Element> = {
   '': OverviewPage,
   routes: RoutesPage,
-  console: ConsolePage,
-  traffic: TrafficPage,
   scenarios: ScenariosPage,
   settings: SettingsPage,
 };

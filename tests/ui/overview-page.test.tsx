@@ -3,16 +3,13 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { screen, waitFor, fireEvent, cleanup } from '@testing-library/react';
 import { OverviewPage } from '../../src/ui/app/pages/OverviewPage.js';
 import { App } from '../../src/ui/app/main.js';
-import { endpoint, logEntry, renderPage, stubEventSource, stubFetch, type FetchStub } from './helpers.js';
+import { endpoint, renderPage, stubFetch, type FetchStub } from './helpers.js';
 
 let stub: FetchStub | null = null;
-let restoreSse: (() => void) | null = null;
 afterEach(() => {
   cleanup();
   stub?.restore();
-  restoreSse?.();
   stub = null;
-  restoreSse = null;
 });
 
 const STATE = {
@@ -30,7 +27,6 @@ const BASE = {
   '/__mockr/delay': { global: 600, endpoints: [{ url: '/api/todos', method: 'ALL', delay: 250 }] },
   '/__mockr/fault': { global: null, endpoints: [{ url: '/api/todos', method: 'ALL', fault: { rate: 1, status: 500 } }] },
   '/__mockr/target': { target: 'http://localhost:8080', targets: null, enabled: true },
-  '/__mockr/requests?limit=8': { capacity: 200, entries: [logEntry()] },
 };
 
 describe('Overview page', () => {
@@ -44,27 +40,20 @@ describe('Overview page', () => {
     expect(screen.getAllByText('+ 1 per-route')).toHaveLength(2);
     expect(screen.getByText('http://localhost:8080')).toBeDefined();
     expect(screen.getByText('1 disabled')).toBeDefined();
-    // Scenario card shows the active config scenario and the pin count.
-    expect(screen.getByText('1 configured')).toBeDefined();
+    expect(screen.getByText('empty')).toBeDefined();
+    expect(screen.getByText('1 endpoint pins')).toBeDefined();
   });
 
-  it('lists recent traffic and links to the live view', async () => {
+  it('links to the pages that change things', async () => {
     stub = stubFetch(BASE);
     renderPage(<OverviewPage />);
 
-    // Once in the recent-traffic table, once in the routes preview.
-    await waitFor(() => expect(screen.getAllByText('/api/todos')).toHaveLength(2));
-    expect(screen.getByText('Live view').getAttribute('href')).toBe('/__mockr/ui/traffic');
+    expect((await screen.findByText('Routes & stores')).getAttribute('href')).toBe('/__mockr/ui/routes');
+    expect(screen.getByText('Scenarios & pins').getAttribute('href')).toBe('/__mockr/ui/scenarios');
+    expect(screen.getByText('Latency & faults').getAttribute('href')).toBe('/__mockr/ui/settings');
   });
 
-  it('says so when nothing has been served yet', async () => {
-    stub = stubFetch({ ...BASE, '/__mockr/requests?limit=8': { capacity: 200, entries: [] } });
-    renderPage(<OverviewPage />);
-
-    expect(await screen.findByText(/No traffic yet/)).toBeDefined();
-  });
-
-  it('resets the server from the quick actions', async () => {
+  it('resets the server', async () => {
     stub = stubFetch({ ...BASE, 'POST /__mockr/reset': { reset: true } });
     renderPage(<OverviewPage />);
     await screen.findByText('Reset server');
@@ -79,11 +68,7 @@ describe('Overview page', () => {
 
 describe('page routing', () => {
   it('renders the page named by the path, and the overview for anything else', async () => {
-    stub = stubFetch({
-      ...BASE,
-      '/__mockr/requests?limit=200': { capacity: 200, entries: [] },
-      '/__mockr/openapi.json': { paths: {} },
-    });
+    stub = stubFetch(BASE);
 
     renderPage(<App pathname="/__mockr/ui/scenarios" />);
     expect(await screen.findByRole('heading', { name: 'Scenarios' })).toBeDefined();
@@ -91,14 +76,25 @@ describe('page routing', () => {
 
     renderPage(<App pathname="/__mockr/" />);
     expect(await screen.findByRole('heading', { name: 'Overview' })).toBeDefined();
+    cleanup();
+
+    // A removed page falls back to the overview rather than rendering nothing.
+    renderPage(<App pathname="/__mockr/ui/traffic" />);
+    expect(await screen.findByRole('heading', { name: 'Overview' })).toBeDefined();
   });
 
-  it('marks the current page in the nav', async () => {
-    stub = stubFetch({ ...BASE, '/__mockr/requests?limit=200': { capacity: 200, entries: [] } });
-    restoreSse = stubEventSource();
-    renderPage(<App pathname="/__mockr/ui/traffic" />);
+  it('marks the current page in the nav, and lists only the pages that exist', async () => {
+    stub = stubFetch(BASE);
+    renderPage(<App pathname="/__mockr/ui/routes" />);
 
     const current = await screen.findByRole('link', { current: 'page' });
-    expect(current.getAttribute('href')).toBe('/__mockr/ui/traffic');
+    expect(current.getAttribute('href')).toBe('/__mockr/ui/routes');
+    const nav = screen.getByRole('navigation', { name: 'Panel pages' });
+    expect([...nav.querySelectorAll('a')].map((link) => link.getAttribute('href'))).toEqual([
+      '/__mockr/',
+      '/__mockr/ui/routes',
+      '/__mockr/ui/scenarios',
+      '/__mockr/ui/settings',
+    ]);
   });
 });

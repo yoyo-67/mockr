@@ -11,17 +11,7 @@ import {
 } from '../api.js';
 import { Page } from '../components/Page.js';
 import { useToast } from '../components/toast.js';
-import {
-  AutoTextarea,
-  Badge,
-  Button,
-  Empty,
-  LinkButton,
-  Panel,
-  Segmented,
-  TextInput,
-  Verbs,
-} from '../components/ui.js';
+import { AutoTextarea, Badge, Button, Empty, Panel, Segmented, TextInput, Verbs } from '../components/ui.js';
 
 /**
  * Routes — the live registry with the switches that change how each endpoint
@@ -182,7 +172,7 @@ export function RoutesPage() {
                     <col />
                     <col className="w-[7.5rem]" />
                     <col className="w-[14.5rem]" />
-                    <col className="w-[14rem]" />
+                    <col className="w-[11rem]" />
                   </colgroup>
                   <thead>
                     <tr className="text-left text-[11px] tracking-[0.06em] text-muted uppercase">
@@ -341,11 +331,6 @@ function RouteRow({
           {endpoint.type === 'data' || endpoint.type === 'static' ? (
             <Button onClick={onEditStore}>Data</Button>
           ) : null}
-          <LinkButton
-            href={`/__mockr/ui/console?path=${encodeURIComponent(endpoint.url)}&method=${encodeURIComponent(endpoint.verbs[0] ?? 'GET')}`}
-          >
-            Try
-          </LinkButton>
         </div>
       </td>
     </tr>

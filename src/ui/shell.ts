@@ -24,8 +24,6 @@ export interface UiPage {
 export const UI_PAGES: UiPage[] = [
   { id: '', title: 'Overview' },
   { id: 'routes', title: 'Routes' },
-  { id: 'console', title: 'Console' },
-  { id: 'traffic', title: 'Traffic' },
   { id: 'scenarios', title: 'Scenarios' },
   { id: 'settings', title: 'Settings' },
 ];

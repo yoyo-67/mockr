@@ -11,19 +11,15 @@ http://localhost:3000/__mockr/
 
 | Page | Path | What it does |
 |---|---|---|
-| Overview | `/__mockr/` | Route/scenario counts, live delay, fault and proxy state, recent traffic, control-API links |
-| Routes | `/__mockr/ui/routes` | Every endpoint: filter, enable/disable, per-route delay, per-route fault, edit the store, jump to the console |
-| Console | `/__mockr/ui/console` | Send a request to any served operation; fields are generated from the live OpenAPI export |
-| Traffic | `/__mockr/ui/traffic` | Live request log over SSE — filter by source (mock / proxy / fwd / fault / 404), inspect bodies |
+| Overview | `/__mockr/` | Route/scenario counts, live delay, fault and proxy state, links to everything else |
+| Routes | `/__mockr/ui/routes` | Every endpoint: filter, enable/disable, per-route delay, per-route fault, edit the store |
 | Scenarios | `/__mockr/ui/scenarios` | Config scenario switcher + per-endpoint request-scenario pins |
 | Settings | `/__mockr/ui/settings` | Global delay, global fault injection, proxy target, reset, clear log |
 
-The console builds its form from `GET /__mockr/openapi.json`: path params, query params and a
-sample JSON body generated from the endpoint's own request schema (zod 4 `toJSONSchema()`), so
-there is no second description of the surface to keep in sync. Operations are picked from a
-filtered list — type to search, or narrow to one **group** (the domain mockr derives from the
-URL, exported as the operation's OpenAPI `tag`, which also groups Swagger UI). `Copy as curl` gives you the same
-request for a terminal, and the last 20 sends are kept in the browser.
+For sending requests and watching traffic the panel defers to what already exists:
+`GET /__mockr/swagger` (Swagger UI over the live export, with "Try it out") for sending, and
+`GET /__mockr/requests` / `/__mockr/requests/stream` for the request log — both still fully
+supported, and the log is what the browser extension reads.
 
 ## How it is built
 

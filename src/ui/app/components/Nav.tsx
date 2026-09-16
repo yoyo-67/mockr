@@ -1,8 +1,6 @@
 const PAGES = [
   { href: '/__mockr/', label: 'Overview' },
   { href: '/__mockr/ui/routes', label: 'Routes' },
-  { href: '/__mockr/ui/console', label: 'Console' },
-  { href: '/__mockr/ui/traffic', label: 'Traffic' },
   { href: '/__mockr/ui/scenarios', label: 'Scenarios' },
   { href: '/__mockr/ui/settings', label: 'Settings' },
 ];
@@ -16,7 +14,7 @@ export function Nav({ current }: { current: string }) {
         <div className="font-bold tracking-tight">
           mockr <span className="ml-1 text-xs font-normal text-muted">control panel</span>
         </div>
-        <nav className="ml-auto flex flex-wrap gap-0.5">
+        <nav aria-label="Panel pages" className="ml-auto flex flex-wrap gap-0.5">
           {PAGES.map((page) => (
             <a
               key={page.href}

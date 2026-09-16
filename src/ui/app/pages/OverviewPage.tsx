@@ -7,17 +7,16 @@ import {
   type Endpoint,
   type FaultState,
   type PanelState,
-  type RequestEntry,
   type TargetState,
 } from '../api.js';
 import { Page } from '../components/Page.js';
 import { useToast } from '../components/toast.js';
-import { Badge, Button, Empty, LinkButton, Panel, SectionTitle, Verbs, statusTone } from '../components/ui.js';
+import { Button, LinkButton, Panel, SectionTitle } from '../components/ui.js';
 
 /**
- * Overview — what this mock server is doing right now: how much surface it
- * serves, which scenario is active, what latency and faults are switched on,
- * where unmocked traffic goes, and the last few requests.
+ * Overview — the server at a glance: how much surface it serves, which scenario
+ * is active, what latency and faults are switched on, and where unmocked
+ * traffic goes. Anything you can change lives on its own page; this one reads.
  */
 
 const CONTROL_APIS: Array<{ path: string; desc: string }> = [
@@ -29,8 +28,6 @@ const CONTROL_APIS: Array<{ path: string; desc: string }> = [
   { path: '/__mockr/fault', desc: 'Global + per-route fault injection' },
   { path: '/__mockr/target', desc: 'Proxy target' },
   { path: '/__mockr/state', desc: 'Scenario state' },
-  { path: '/__mockr/sessions', desc: 'Recorded sessions' },
-  { path: '/__mockr/mem-sessions', desc: 'In-memory replay sessions' },
 ];
 
 function Card({ label, value, sub }: { label: string; value: React.ReactNode; sub?: string }) {
@@ -52,24 +49,21 @@ export function OverviewPage() {
   const [delay, setDelay] = useState<DelayState | null>(null);
   const [fault, setFault] = useState<FaultState | null>(null);
   const [target, setTarget] = useState<TargetState | null>(null);
-  const [recent, setRecent] = useState<RequestEntry[]>([]);
 
   const load = useCallback(async () => {
     try {
-      const [eps, panel, delayState, faultState, targetState, log] = await Promise.all([
+      const [eps, panel, delayState, faultState, targetState] = await Promise.all([
         api.endpoints(),
         api.state(),
         api.delay(),
         api.fault(),
         api.target(),
-        api.requests(8),
       ]);
       setEndpoints(eps);
       setState(panel);
       setDelay(delayState);
       setFault(faultState);
       setTarget(targetState);
-      setRecent(log.entries);
     } catch (error) {
       toast.push(error instanceof Error ? error.message : String(error), 'error');
     }
@@ -77,8 +71,6 @@ export function OverviewPage() {
 
   useEffect(() => {
     void load();
-    const timer = setInterval(() => void load(), 4000);
-    return () => clearInterval(timer);
   }, [load]);
 
   const disabled = endpoints.filter((ep) => !ep.enabled).length;
@@ -88,24 +80,15 @@ export function OverviewPage() {
   const pinned = state?.requestScenario.endpoints.filter((site) => site.pinned !== null).length ?? 0;
 
   return (
-    <Page
-      href="/__mockr/"
-      title="Overview"
-      subtitle="Local mock server. Unmocked requests are proxied upstream."
-    >
+    <Page href="/__mockr/" title="Overview" subtitle="Local mock server. Unmocked requests are proxied upstream.">
       <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(11rem,1fr))]">
-        <Card
-          label="Routes"
-          value={endpoints.length}
-          sub={disabled ? `${disabled} disabled` : 'all enabled'}
-        />
+        <Card label="Routes" value={endpoints.length} sub={disabled ? `${disabled} disabled` : 'all enabled'} />
         <Card label="Groups" value={groups.size} />
         <Card
           label="Scenario"
           value={state?.activeScenario ?? 'none'}
-          sub={state?.scenarios.length ? `${state.scenarios.length} configured` : 'none configured'}
+          sub={pinned ? `${pinned} endpoint pins` : state?.scenarios.length ? `${state.scenarios.length} configured` : 'none configured'}
         />
-        <Card label="Pinned endpoints" value={pinned} />
         <Card
           label="Global delay"
           value={formatDelay(delay?.global ?? null)}
@@ -118,116 +101,47 @@ export function OverviewPage() {
         />
         <Card
           label="Proxy target"
-          value={<span className="font-mono text-[13px] break-all">{target?.target ?? 'none'}</span>}
+          value={
+            // A URL is one long token: truncate rather than let it wrap mid-port.
+            <span title={target?.target ?? undefined} className="block truncate font-mono text-[13px]">
+              {target?.target ?? 'none'}
+            </span>
+          }
           sub={target?.target ? (target.enabled ? undefined : 'disabled') : 'unmocked → 404'}
         />
       </div>
 
-      <div className="mt-3 grid items-start gap-3 lg:grid-cols-2">
-        <Panel>
-          <SectionTitle
-            right={
-              <div className="flex gap-2">
-                <LinkButton href="/__mockr/ui/traffic">Live view</LinkButton>
-                <Button onClick={() => void load()}>Refresh</Button>
-              </div>
-            }
+      <Panel className="mt-3">
+        <SectionTitle right={<Button onClick={() => void load()}>Refresh</Button>}>Go to</SectionTitle>
+        <div className="flex flex-wrap gap-2">
+          <LinkButton href="/__mockr/ui/routes">Routes &amp; stores</LinkButton>
+          <LinkButton href="/__mockr/ui/scenarios">Scenarios &amp; pins</LinkButton>
+          <LinkButton href="/__mockr/ui/settings">Latency &amp; faults</LinkButton>
+          <LinkButton href="/__mockr/swagger">Swagger UI</LinkButton>
+          <Button
+            variant="danger"
+            onClick={async () => {
+              if (await toast.run(() => api.reset(), 'Server reset')) await load();
+            }}
           >
-            Recent traffic
-          </SectionTitle>
-          {recent.length === 0 ? (
-            <Empty>No traffic yet — hit a route and it shows up here.</Empty>
-          ) : (
-            <table className="w-full table-fixed border-collapse">
-              <colgroup>
-                <col className="w-[4.5rem]" />
-                <col />
-                <col className="w-[3.5rem]" />
-                <col className="w-[4.5rem]" />
-                <col className="w-[4.5rem]" />
-              </colgroup>
-              <tbody>
-                {recent.map((entry) => (
-                  <tr key={entry.id}>
-                    <td className="border-b border-line px-2 py-1">
-                      <Verbs verbs={[entry.method]} />
-                    </td>
-                    <td className="border-b border-line px-2 py-1 font-mono text-[12.5px] break-all">{entry.path}</td>
-                    <td className={`border-b border-line px-2 py-1 ${statusTone(entry.status)}`}>{entry.status}</td>
-                    <td className="border-b border-line px-2 py-1 font-mono text-muted">{entry.durationMs}ms</td>
-                    <td className="border-b border-line px-2 py-1">
-                      <Badge>{entry.source}</Badge>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </Panel>
+            Reset server
+          </Button>
+        </div>
+      </Panel>
 
-        <Panel>
-          <SectionTitle right={<LinkButton href="/__mockr/ui/routes">All {endpoints.length} routes</LinkButton>}>
-            Routes
-          </SectionTitle>
-          {endpoints.length === 0 ? (
-            <Empty>No mock routes registered — every request is proxied.</Empty>
-          ) : (
-            <table className="w-full table-fixed border-collapse">
-              <colgroup>
-                <col className="w-[8.5rem]" />
-                <col />
-                <col className="w-[6rem]" />
-              </colgroup>
-              <tbody>
-                {endpoints.slice(0, 8).map((ep) => (
-                  <tr key={`${ep.method} ${ep.url}`}>
-                    <td className="border-b border-line px-2 py-1">
-                      <Verbs verbs={ep.verbs} />
-                    </td>
-                    <td className="border-b border-line px-2 py-1 font-mono text-[12.5px] break-all">{ep.url}</td>
-                    <td className="border-b border-line px-2 py-1">
-                      {ep.enabled ? null : <Badge tone="danger">disabled</Badge>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </Panel>
-      </div>
-
-      <div className="mt-3 grid items-start gap-3 lg:grid-cols-2">
-        <Panel>
-          <SectionTitle>Quick actions</SectionTitle>
-          <div className="flex flex-wrap gap-2">
-            <LinkButton href="/__mockr/ui/console">Send a request</LinkButton>
-            <LinkButton href="/__mockr/ui/settings">Latency &amp; faults</LinkButton>
-            <LinkButton href="/__mockr/ui/scenarios">Scenarios</LinkButton>
-            <Button
-              variant="danger"
-              onClick={async () => {
-                if (await toast.run(() => api.reset(), 'Server reset')) await load();
-              }}
-            >
-              Reset server
-            </Button>
-          </div>
-        </Panel>
-
-        <Panel>
-          <SectionTitle>Control APIs</SectionTitle>
-          <ul className="m-0 list-none p-0">
-            {CONTROL_APIS.map((entry) => (
-              <li key={entry.path} className="py-0.5">
-                <a href={entry.path} className="font-mono text-[12.5px] text-accent hover:underline">
-                  {entry.path}
-                </a>{' '}
-                <span className="text-muted">{entry.desc}</span>
-              </li>
-            ))}
-          </ul>
-        </Panel>
-      </div>
+      <Panel className="mt-3">
+        <SectionTitle>Control APIs</SectionTitle>
+        <ul className="m-0 list-none p-0">
+          {CONTROL_APIS.map((entry) => (
+            <li key={entry.path} className="py-0.5">
+              <a href={entry.path} className="font-mono text-[12.5px] text-accent hover:underline">
+                {entry.path}
+              </a>{' '}
+              <span className="text-muted">{entry.desc}</span>
+            </li>
+          ))}
+        </ul>
+      </Panel>
     </Page>
   );
 }

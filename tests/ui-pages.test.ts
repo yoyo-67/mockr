@@ -30,7 +30,7 @@ const get = async (server: { url: string }, path: string) => {
   return { res, body: await res.text() };
 };
 
-const PAGES = ['/__mockr/', '/__mockr/ui/routes', '/__mockr/ui/console', '/__mockr/ui/traffic', '/__mockr/ui/scenarios', '/__mockr/ui/settings'];
+const PAGES = ['/__mockr/', '/__mockr/ui/routes', '/__mockr/ui/scenarios', '/__mockr/ui/settings'];
 
 describe('control panel shell', () => {
   it('serves the app shell on every page route', async () => {
@@ -53,12 +53,18 @@ describe('control panel shell', () => {
 
   it('names the page in the title so a browser tab is readable before hydration', async () => {
     const server = await serve();
-    expect((await get(server, '/__mockr/ui/traffic')).body).toContain('<title>mockr — Traffic</title>');
+    expect((await get(server, '/__mockr/ui/routes')).body).toContain('<title>mockr — Routes</title>');
   });
 
   it('404s an unknown ui page', async () => {
     const server = await serve();
     expect((await get(server, '/__mockr/ui/nope')).res.status).toBe(404);
+  });
+
+  it('404s the pages that were removed, rather than serving an empty shell', async () => {
+    const server = await serve();
+    expect((await get(server, '/__mockr/ui/console')).res.status).toBe(404);
+    expect((await get(server, '/__mockr/ui/traffic')).res.status).toBe(404);
   });
 
   it('serves the bundled script and stylesheet', async () => {
