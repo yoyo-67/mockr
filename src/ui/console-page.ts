@@ -6,20 +6,28 @@ import { renderPage } from './layout.js';
  * params, query params and a sample JSON body built from the endpoint's own
  * request schema, so there is no second description of the surface to keep in
  * sync.
+ *
+ * The operation picker is a filtered list rather than a `<select>`: a mock
+ * server routinely serves dozens of operations, and a native dropdown gives no
+ * search, no verb colour, and truncates long paths.
  */
 
 const BODY = `
 <div class="split">
   <div class="panel">
-    <label class="field">
-      <span>Operation</span>
-      <select data-role="operation"></select>
-    </label>
-
-    <div class="row" style="margin-bottom:.5rem">
-      <select data-role="method" style="width:7.5rem"></select>
-      <input data-role="path" class="mono" placeholder="/api/todos" style="flex:1; min-width:12rem">
+    <div data-role="operation">
+      <label class="field">
+        <span>Operation <span class="muted" data-role="operation-count"></span></span>
+        <input data-role="operation-search" type="search" placeholder="Filter operations — path or verb  (press /)" autocomplete="off">
+      </label>
+      <div class="picker" data-role="operation-list"></div>
     </div>
+
+    <div class="row" style="margin:.7rem 0 .5rem">
+      <div class="segmented" data-role="method-picker"></div>
+      <span class="right muted" data-role="hint"></span>
+    </div>
+    <input data-role="path" class="mono" placeholder="/api/todos" style="margin-bottom:.6rem">
 
     <div data-role="params"></div>
 
@@ -34,10 +42,9 @@ const BODY = `
     </label>
 
     <div class="row">
-      <button data-role="send" class="primary">Send</button>
+      <button data-role="send" class="primary">Send <span class="muted" style="font-size:11px">⌘↵</span></button>
       <button data-role="regenerate">Regenerate fields</button>
       <button data-role="curl">Copy as curl</button>
-      <span class="right muted" data-role="hint"></span>
     </div>
   </div>
 
@@ -61,11 +68,16 @@ const BODY = `
 `;
 
 const SCRIPT = `
-var doc = null;
 var operations = [];
+var visible = [];
+var selectedIndex = -1;
+var activeIndex = 0;
+var method = 'GET';
 var els = {
-  operation: document.querySelector('[data-role="operation"]'),
-  method: document.querySelector('[data-role="method"]'),
+  search: document.querySelector('[data-role="operation-search"]'),
+  list: document.querySelector('[data-role="operation-list"]'),
+  count: document.querySelector('[data-role="operation-count"]'),
+  methods: document.querySelector('[data-role="method-picker"]'),
   path: document.querySelector('[data-role="path"]'),
   params: document.querySelector('[data-role="params"]'),
   headers: document.querySelector('[data-role="headers"]'),
@@ -102,11 +114,8 @@ function sampleFrom(schema, depth) {
     // Respect length bounds so a generated sample passes the endpoint's own
     // validation instead of bouncing off it on the first send.
     var sample = 'string';
-    if (schema.minLength && sample.length < schema.minLength) {
-      while (sample.length < schema.minLength) sample += 'x';
-    }
+    if (schema.minLength) { while (sample.length < schema.minLength) sample += 'x'; }
     if (schema.maxLength && sample.length > schema.maxLength) sample = sample.slice(0, schema.maxLength);
-    if (schema.pattern) sample = 'string';
     return sample;
   }
   if (type === 'integer' || type === 'number') {
@@ -124,11 +133,9 @@ function sampleFrom(schema, depth) {
   return out;
 }
 
-function operationLabel(op) { return op.method + '  ' + op.path; }
-
-function collectOperations(document_) {
+function collectOperations(doc) {
   var result = [];
-  var paths = document_.paths || {};
+  var paths = doc.paths || {};
   Object.keys(paths).forEach(function (path) {
     Object.keys(paths[path]).forEach(function (verb) {
       result.push({ path: path, method: verb.toUpperCase(), op: paths[path][verb] });
@@ -136,6 +143,69 @@ function collectOperations(document_) {
   });
   result.sort(function (a, b) { return a.path === b.path ? a.method.localeCompare(b.method) : a.path.localeCompare(b.path); });
   return result;
+}
+
+/* ---- operation picker ------------------------------------------------- */
+
+function renderMethods() {
+  els.methods.innerHTML = METHODS.map(function (name) {
+    return '<button type="button" data-method="' + name + '"' + (name === method ? ' class="active"' : '') + '>' + name + '</button>';
+  }).join('');
+}
+
+function setMethod(next) {
+  method = next;
+  renderMethods();
+  els.bodyField.hidden = !BODY_METHODS[method];
+}
+
+function renderList() {
+  var needle = els.search.value.trim().toLowerCase();
+  visible = operations.filter(function (op) {
+    return !needle || (op.method + ' ' + op.path).toLowerCase().indexOf(needle) !== -1;
+  });
+  els.count.textContent = '(' + visible.length + (needle ? ' of ' + operations.length : '') + ')';
+
+  if (!visible.length) {
+    els.list.innerHTML = '<div class="empty">No operation matches — type a path below instead.</div>';
+    return;
+  }
+  if (activeIndex >= visible.length) activeIndex = 0;
+
+  els.list.innerHTML = visible.map(function (op, index) {
+    var current = operations.indexOf(op) === selectedIndex;
+    return '<div class="option' + (index === activeIndex ? ' active' : '') + '" data-index="' + index + '">' +
+      '<span class="' + mockr.verbClass(op.method) + '">' + op.method + '</span>' +
+      '<span class="mono path">' + mockr.esc(op.path) + '</span>' +
+      (current ? '<span class="right badge on">current</span>' : '') +
+      '</div>';
+  }).join('');
+
+  els.list.querySelectorAll('.option').forEach(function (option) {
+    option.addEventListener('click', function () {
+      activeIndex = Number(option.getAttribute('data-index'));
+      choose(visible[activeIndex]);
+    });
+  });
+}
+
+function choose(op) {
+  if (!op) return;
+  selectedIndex = operations.indexOf(op);
+  els.path.value = op.path;
+  setMethod(op.method);
+  buildFields(op);
+  renderList();
+}
+
+function buildFields(op) {
+  els.params.innerHTML = paramInputs(op);
+  var schema = op.op && op.op.requestBody && op.op.requestBody.content &&
+    op.op.requestBody.content['application/json'] && op.op.requestBody.content['application/json'].schema;
+  var wantsBody = !!BODY_METHODS[method];
+  els.bodyField.hidden = !wantsBody;
+  els.body.value = wantsBody ? mockr.pretty(sampleFrom(schema || { type: 'object' })) : '';
+  els.hint.textContent = schema && schema.properties ? 'fields generated from the endpoint schema' : '';
 }
 
 function paramInputs(op) {
@@ -160,9 +230,7 @@ function paramInputs(op) {
   }
   html += '<h3>Query params</h3>';
   html += '<div data-role="query-rows">';
-  html += queryParams.map(function (p) {
-    return queryRow(p.name, String(sampleFrom(p.schema || {})), p.required);
-  }).join('');
+  html += queryParams.map(function (p) { return queryRow(p.name, String(sampleFrom(p.schema || {})), p.required); }).join('');
   html += queryRow('', '', false);
   html += '</div>';
   return html;
@@ -176,21 +244,7 @@ function queryRow(name, value, required) {
     '</div>';
 }
 
-function selectOperation(index, keepPath) {
-  var op = operations[index];
-  if (!op) return;
-  if (!keepPath) {
-    els.path.value = op.path;
-    els.method.value = op.method;
-  }
-  els.params.innerHTML = paramInputs(op);
-  var schema = op.op && op.op.requestBody && op.op.requestBody.content &&
-    op.op.requestBody.content['application/json'] && op.op.requestBody.content['application/json'].schema;
-  var wantsBody = !!BODY_METHODS[els.method.value];
-  els.bodyField.hidden = !wantsBody;
-  els.body.value = wantsBody ? mockr.pretty(sampleFrom(schema || { type: 'object' })) : '';
-  els.hint.textContent = schema ? 'Body generated from the endpoint schema' : '';
-}
+/* ---- sending ----------------------------------------------------------- */
 
 function currentRequest() {
   var path = els.path.value;
@@ -200,8 +254,7 @@ function currentRequest() {
   });
 
   var search = [];
-  var rows = els.params.querySelectorAll('[data-role="query-rows"] > .row');
-  rows.forEach(function (row) {
+  els.params.querySelectorAll('[data-role="query-rows"] > .row').forEach(function (row) {
     var name = row.querySelector('[data-param="query-name"]').value.trim();
     var value = row.querySelector('[data-param="query-value"]').value;
     if (name) search.push(encodeURIComponent(name) + '=' + encodeURIComponent(value));
@@ -214,7 +267,6 @@ function currentRequest() {
     if (idx > 0) headers[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
   });
 
-  var method = els.method.value;
   var body = BODY_METHODS[method] && els.body.value.trim() ? els.body.value : undefined;
   return { method: method, path: path, headers: headers, body: body };
 }
@@ -255,6 +307,8 @@ async function send() {
   pushHistory({ method: request.method, path: request.path, status: res.status, at: Date.now(), body: request.body, headers: els.headers.value });
 }
 
+/* ---- history ----------------------------------------------------------- */
+
 function readHistory() {
   try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); } catch (e) { return []; }
 }
@@ -275,63 +329,77 @@ function renderHistory() {
     return;
   }
   els.history.className = 'scrollbox';
-  els.history.innerHTML = '<table><colgroup><col style="width:4.5rem"><col><col style="width:3.5rem"></colgroup><tbody>' + items.map(function (item, index) {
-    return '<tr data-clickable data-index="' + index + '">' +
-      '<td><span class="' + mockr.verbClass(item.method) + '">' + item.method + '</span></td>' +
-      '<td class="mono">' + mockr.esc(item.path) + '</td>' +
-      '<td class="' + mockr.statusClass(item.status) + '">' + item.status + '</td></tr>';
-  }).join('') + '</tbody></table>';
+  els.history.innerHTML = '<table><colgroup><col style="width:4.5rem"><col><col style="width:3.5rem"></colgroup><tbody>' +
+    items.map(function (item, index) {
+      return '<tr data-clickable data-index="' + index + '">' +
+        '<td><span class="' + mockr.verbClass(item.method) + '">' + item.method + '</span></td>' +
+        '<td class="mono">' + mockr.esc(item.path) + '</td>' +
+        '<td class="' + mockr.statusClass(item.status) + '">' + item.status + '</td></tr>';
+    }).join('') + '</tbody></table>';
 
   els.history.querySelectorAll('tr[data-index]').forEach(function (row) {
     row.addEventListener('click', function () {
       var item = readHistory()[Number(row.getAttribute('data-index'))];
       if (!item) return;
-      els.method.value = item.method;
+      setMethod(item.method);
       els.path.value = item.path;
       els.headers.value = item.headers || els.headers.value;
-      els.bodyField.hidden = !BODY_METHODS[item.method];
       els.body.value = item.body || '';
       els.params.innerHTML = '';
     });
   });
 }
 
+/* ---- wiring ------------------------------------------------------------ */
+
 async function load() {
-  els.method.innerHTML = METHODS.map(function (m) { return '<option>' + m + '</option>'; }).join('');
+  renderMethods();
   els.headers.value = 'Content-Type: application/json';
 
-  doc = await mockr.api('/__mockr/openapi.json');
+  var doc = await mockr.api('/__mockr/openapi.json');
   operations = collectOperations(doc);
-  els.operation.innerHTML = operations.length
-    ? operations.map(function (op, index) { return '<option value="' + index + '">' + mockr.esc(operationLabel(op)) + '</option>'; }).join('')
-    : '<option value="">No documented operations — type a path below</option>';
 
   var params = new URLSearchParams(location.search);
   var wantedPath = params.get('path');
   var wantedMethod = (params.get('method') || 'GET').toUpperCase();
-  var startIndex = 0;
+  var start = operations[0];
   if (wantedPath) {
     var openApiPath = wantedPath.replace(/:([A-Za-z0-9_]+)/g, '{$1}');
-    operations.forEach(function (op, index) {
-      if (op.path === openApiPath && op.method === wantedMethod) startIndex = index;
+    operations.forEach(function (op) {
+      if (op.path === openApiPath && op.method === wantedMethod) start = op;
     });
   }
-  if (operations.length) {
-    els.operation.value = String(startIndex);
-    selectOperation(startIndex);
-  } else if (wantedPath) {
-    els.path.value = wantedPath;
-    els.method.value = wantedMethod;
+  if (start) {
+    activeIndex = Math.max(0, operations.indexOf(start));
+    choose(start);
+  } else {
+    renderList();
+    if (wantedPath) { els.path.value = wantedPath; setMethod(wantedMethod); }
   }
   renderHistory();
 }
 
-els.operation.addEventListener('change', function () { selectOperation(Number(els.operation.value)); });
-els.method.addEventListener('change', function () {
-  els.bodyField.hidden = !BODY_METHODS[els.method.value];
+els.search.addEventListener('input', function () { activeIndex = 0; renderList(); });
+els.search.addEventListener('keydown', function (event) {
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    activeIndex = Math.min(visible.length - 1, Math.max(0, activeIndex + (event.key === 'ArrowDown' ? 1 : -1)));
+    renderList();
+    var active = els.list.querySelector('.option.active');
+    if (active) active.scrollIntoView({ block: 'nearest' });
+  }
+  if (event.key === 'Enter') { event.preventDefault(); choose(visible[activeIndex]); }
 });
+
+els.methods.addEventListener('click', function (event) {
+  var button = event.target.closest('button[data-method]');
+  if (!button) return;
+  setMethod(button.getAttribute('data-method'));
+});
+
 document.querySelector('[data-role="regenerate"]').addEventListener('click', function () {
-  selectOperation(Number(els.operation.value));
+  var op = operations[selectedIndex];
+  if (op) buildFields(op);
 });
 document.querySelector('[data-role="send"]').addEventListener('click', send);
 document.querySelector('[data-role="curl"]').addEventListener('click', function () { mockr.copy(toCurl(currentRequest())); });
@@ -339,6 +407,7 @@ document.querySelector('[data-role="clear-history"]').addEventListener('click', 
   try { localStorage.removeItem(HISTORY_KEY); } catch (e) { /* ignore */ }
   renderHistory();
 });
+
 els.params.addEventListener('input', function (event) {
   // Typing in the last empty query row grows another one, spreadsheet style.
   if (event.target.getAttribute('data-param') !== 'query-name') return;
@@ -348,8 +417,13 @@ els.params.addEventListener('input', function (event) {
     last.insertAdjacentHTML('afterend', queryRow('', '', false));
   }
 });
+
 document.addEventListener('keydown', function (event) {
   if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') { event.preventDefault(); send(); }
+  if (event.key === '/' && document.activeElement !== els.search && document.activeElement.tagName !== 'TEXTAREA' && document.activeElement.tagName !== 'INPUT') {
+    event.preventDefault();
+    els.search.focus();
+  }
 });
 
 load();

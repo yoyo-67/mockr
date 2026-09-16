@@ -89,6 +89,25 @@ describe('multi-page UI', () => {
     expect(body).toContain('data-role="route-list"');
   });
 
+  it('collapses a full CRUD verb set into one badge so the route stays readable', async () => {
+    const server = await serve();
+    const { body } = await get(server, '/__mockr/');
+    // /api/todos is a data endpoint: GET+POST+PUT+PATCH+DELETE — five badges would
+    // overrun the column, so the row shows a single CRUD badge instead.
+    expect(body).toContain('>CRUD<');
+    expect(body).not.toContain('<span class="verb patch">PATCH</span>');
+  });
+
+  it('picks operations with a searchable list, not a native select', async () => {
+    const server = await serve();
+    const { body } = await get(server, '/__mockr/ui/console');
+    expect(body).toContain('data-role="operation-search"');
+    expect(body).toContain('data-role="operation-list"');
+    expect(body).toContain('data-role="method-picker"');
+    expect(body).not.toContain('<select data-role="operation">');
+    expect(body).not.toContain('<select data-role="method"');
+  });
+
   it('console page builds its form from the live OpenAPI export', async () => {
     const server = await serve();
     const { body } = await get(server, '/__mockr/ui/console');

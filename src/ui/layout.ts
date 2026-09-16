@@ -25,6 +25,23 @@ export function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+/** The five verbs a `data` endpoint serves out of the box. */
+const CRUD_VERBS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
+
+/**
+ * Verb badges for a route row. A full CRUD set collapses to one `CRUD` badge —
+ * five badges overrun any sane column and say less than the single word does.
+ */
+export function renderVerbs(verbs: string[]): string {
+  const upper = verbs.map((verb) => verb.toUpperCase());
+  const isCrud = CRUD_VERBS.every((verb) => upper.includes(verb)) && upper.length === CRUD_VERBS.length;
+  const shown = isCrud ? ['CRUD'] : upper;
+  return shown
+    .map((verb) => `<span class="verb ${esc(verb.toLowerCase())}" title="${esc(upper.join(', '))}">${esc(verb)}</span>`)
+    .join(' ');
+}
+
+
 export interface PageOptions {
   /** Nav id of the current page; also emitted as `data-page` for tests/CSS. */
   active: string;
@@ -113,6 +130,20 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 input, select, textarea { font: inherit; font-size: 13px; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 7px; padding: .3rem .5rem; width: 100%; }
 textarea { font-family: var(--mono); font-size: 12.5px; min-height: 8rem; resize: vertical; }
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+select { appearance: none; -webkit-appearance: none; padding-right: 1.6rem;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: right .78rem center, right .55rem center; background-size: .3rem .3rem, .3rem .3rem; background-repeat: no-repeat; }
+.segmented { display: inline-flex; flex-wrap: wrap; gap: .2rem; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: .15rem; }
+.segmented { flex-wrap: nowrap; }
+.segmented button { border: 0; background: transparent; border-radius: 6px; padding: .2rem .45rem; white-space: nowrap; font-family: var(--mono); font-size: 11.5px; font-weight: 700; color: var(--muted); }
+.segmented button:hover { background: var(--accent-soft); color: var(--accent); }
+.segmented button.active { background: var(--accent); color: #fff; }
+.picker { border: 1px solid var(--border); border-radius: 8px; background: var(--bg); max-height: 15rem; overflow: auto; }
+.picker .option { display: flex; align-items: center; gap: .5rem; padding: .3rem .5rem; cursor: pointer; border-bottom: 1px solid var(--border); }
+.picker .option:last-child { border-bottom: 0; }
+.picker .option:hover { background: var(--accent-soft); }
+.picker .option.active { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+.picker .option .path { overflow-wrap: anywhere; }
 label.field { display: block; margin-bottom: .5rem; }
 label.field > span { display: block; font-size: 12px; color: var(--muted); margin-bottom: .15rem; }
 .inline-field { display: flex; align-items: center; gap: .35rem; }
@@ -129,11 +160,13 @@ tr[data-clickable]:hover { background: var(--accent-soft); cursor: pointer; }
 .verb.put, .verb.patch { background: #fff4e0; color: #e67700; }
 .verb.delete { background: #ffecec; color: #c92a2a; }
 .verb.ws { background: #f3e8ff; color: #7048e8; }
+.verb.crud { background: #e9f5ff; color: #1971c2; min-width: 4rem; }
 @media (prefers-color-scheme: dark) {
   .verb.post { background: #16321f; color: #51cf66; }
   .verb.put, .verb.patch { background: #33280f; color: #ffa94d; }
   .verb.delete { background: #351a1a; color: #ff6b6b; }
   .verb.ws { background: #2a1f42; color: #b197fc; }
+  .verb.crud { background: #17293d; color: #4dabf7; }
 }
 .badge { font-size: 11px; padding: .05rem .4rem; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
 .badge.on { color: var(--ok); border-color: var(--ok); }
@@ -189,6 +222,16 @@ window.mockr = (function () {
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
   function verbClass(verb) { return 'verb ' + String(verb || '').toLowerCase(); }
+  var CRUD_VERBS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
+  /** Verb badges, with a full CRUD set collapsed to one badge. See renderVerbs(). */
+  function verbBadges(verbs) {
+    var upper = (verbs || []).map(function (verb) { return String(verb).toUpperCase(); });
+    var isCrud = upper.length === CRUD_VERBS.length && CRUD_VERBS.every(function (verb) { return upper.indexOf(verb) !== -1; });
+    var shown = isCrud ? ['CRUD'] : upper;
+    return shown.map(function (verb) {
+      return '<span class="' + verbClass(verb) + '" title="' + upper.join(', ') + '">' + verb + '</span>';
+    }).join(' ');
+  }
   function statusClass(status) { return 'status-' + String(status || 0).charAt(0); }
   function pretty(value) {
     if (value === undefined || value === null) return '';
@@ -203,7 +246,7 @@ window.mockr = (function () {
   function copy(text) {
     navigator.clipboard.writeText(text).then(function () { toast('Copied', 'ok'); }, function () { toast('Copy failed', 'error'); });
   }
-  return { api: api, toast: toast, esc: esc, verbClass: verbClass, statusClass: statusClass, pretty: pretty, describeDelay: describeDelay, copy: copy };
+  return { api: api, toast: toast, esc: esc, verbClass: verbClass, verbBadges: verbBadges, statusClass: statusClass, pretty: pretty, describeDelay: describeDelay, copy: copy };
 })();
 `;
 

@@ -75,22 +75,22 @@ function matches(ep) {
 }
 
 function rowHtml(ep) {
-  var verbs = ep.verbs.map(function (v) { return '<span class="' + mockr.verbClass(v) + '">' + mockr.esc(v) + '</span>'; }).join(' ');
+  var verbs = mockr.verbBadges(ep.verbs);
   var count = ep.itemCount === null ? '' : '<span class="badge">' + ep.itemCount + ' items</span>';
   var fault = ep.fault ? '<span class="badge warn">fault ' + Math.round(ep.fault.rate * 100) + '% → ' + (ep.fault.status || 500) + '</span>' : '';
   return '' +
     '<tr data-url="' + mockr.esc(ep.url) + '">' +
-      '<td style="white-space:nowrap">' + verbs + '</td>' +
+      '<td>' + verbs + '</td>' +
       '<td><a href="' + mockr.esc(followable(ep.url)) + '" target="_blank" class="mono">' + mockr.esc(ep.url) + '</a> ' +
         '<span class="badge">' + mockr.esc(ep.type) + '</span> ' + count + ' ' + fault + '</td>' +
-      '<td><input data-role="delay" value="' + mockr.esc(delayValue(ep)) + '" placeholder="off" style="width:6.5rem" title="Fixed ms (250) or a jitter window (100-400)"></td>' +
-      '<td><select data-role="fault" style="width:8.5rem">' +
-        faultOption(ep, '', 'no fault') +
-        faultOption(ep, '500', 'always 500') +
-        faultOption(ep, '503', 'always 503') +
-        faultOption(ep, '429', 'always 429') +
-        faultOption(ep, 'flaky', 'flaky 30% 500') +
-      '</select></td>' +
+      '<td><input data-role="delay" value="' + mockr.esc(delayValue(ep)) + '" placeholder="off" style="width:6.5rem" title="Fixed ms (250) or a jitter window (100-400) — Enter to apply"></td>' +
+      '<td><div class="segmented" data-role="fault">' +
+        faultButton(ep, '', 'off') +
+        faultButton(ep, '500', '500') +
+        faultButton(ep, '503', '503') +
+        faultButton(ep, '429', '429') +
+        faultButton(ep, 'flaky', '30%') +
+      '</div></td>' +
       '<td style="white-space:nowrap">' +
         '<button data-role="toggle">' + (ep.enabled ? 'Disable' : 'Enable') + '</button> ' +
         (ep.type === 'data' || ep.type === 'static' ? '<button data-role="edit">Data</button> ' : '') +
@@ -99,11 +99,13 @@ function rowHtml(ep) {
     '</tr>';
 }
 
-function faultOption(ep, value, label) {
+/** One fault preset button. '' = off, a status = always that status, 'flaky' = 30% 500. */
+function faultButton(ep, value, label) {
   var current = '';
   if (ep.fault) current = ep.fault.rate === 1 ? String(ep.fault.status || 500) : 'flaky';
-  var selected = current === value ? ' selected' : '';
-  return '<option value="' + value + '"' + selected + '>' + label + '</option>';
+  var title = value === '' ? 'No fault' : value === 'flaky' ? 'Fail 30% of requests with 500' : 'Always fail with ' + value;
+  return '<button type="button" data-fault="' + value + '" title="' + title + '"' +
+    (current === value ? ' class="active"' : '') + '>' + label + '</button>';
 }
 
 function render() {
@@ -119,7 +121,7 @@ function render() {
     var disabled = groups[group].filter(function (ep) { return !ep.enabled; }).length;
     return '<div class="panel"><details open><summary>' + mockr.esc(group) +
       ' <span class="muted">(' + groups[group].length + (disabled ? ', ' + disabled + ' disabled' : '') + ')</span></summary>' +
-      '<table><colgroup><col style="width:13rem"><col><col style="width:7.5rem"><col style="width:9.5rem"><col style="width:14rem"></colgroup>' +
+      '<table><colgroup><col style="width:8.5rem"><col><col style="width:7.5rem"><col style="width:14.5rem"><col style="width:14rem"></colgroup>' +
       '<thead><tr><th>Verbs</th><th>Route</th><th>Delay</th><th>Fault</th><th></th></tr></thead><tbody>' +
       rows + '</tbody></table></details></div>';
   }).join('');
@@ -154,35 +156,49 @@ list.addEventListener('click', async function (event) {
   }
 
   if (role === 'edit') openEditor(ep);
-});
 
-list.addEventListener('change', async function (event) {
-  var ep = endpointOf(event.target);
-  if (!ep) return;
-  var role = event.target.getAttribute('data-role');
-
-  if (role === 'delay') {
-    var value;
-    try { value = parseDelay(event.target.value); }
-    catch (err) { mockr.toast(err.message, 'error'); return; }
-    await mockr.api('/__mockr/endpoints/' + enc(ep.url) + '/delay', {
-      method: value === null ? 'DELETE' : 'PUT',
-      body: value === null ? undefined : JSON.stringify({ value: value }),
-    });
-    mockr.toast('Delay ' + (value === null ? 'cleared' : 'set') + ' on ' + ep.url, 'ok');
-    await load();
-  }
-
-  if (role === 'fault') {
-    var choice = event.target.value;
-    if (choice === '') {
+  var faultChoice = button.getAttribute('data-fault');
+  if (faultChoice !== null) {
+    if (faultChoice === '') {
       await mockr.api('/__mockr/endpoints/' + enc(ep.url) + '/fault', { method: 'DELETE' });
     } else {
-      var fault = choice === 'flaky' ? { rate: 0.3, status: 500 } : { rate: 1, status: Number(choice) };
+      var fault = faultChoice === 'flaky' ? { rate: 0.3, status: 500 } : { rate: 1, status: Number(faultChoice) };
       await mockr.api('/__mockr/endpoints/' + enc(ep.url) + '/fault', { method: 'PUT', body: JSON.stringify(fault) });
     }
-    mockr.toast('Fault updated on ' + ep.url, 'ok');
+    mockr.toast(faultChoice === '' ? 'Fault cleared on ' + ep.url : 'Fault set on ' + ep.url, 'ok');
     await load();
+  }
+});
+
+/**
+ * Commits a delay field. Fires on Enter and on leaving the field (focusout,
+ * which bubbles, unlike blur), and skips the write when the text still
+ * matches what the server already holds, so re-rendering never re-posts.
+ */
+async function commitDelay(input) {
+  var ep = endpointOf(input);
+  if (!ep) return;
+  if (input.value.trim() === delayValue(ep)) return;
+
+  var value;
+  try { value = parseDelay(input.value); }
+  catch (err) { mockr.toast(err.message, 'error'); return; }
+
+  await mockr.api('/__mockr/endpoints/' + enc(ep.url) + '/delay', {
+    method: value === null ? 'DELETE' : 'PUT',
+    body: value === null ? undefined : JSON.stringify({ value: value }),
+  });
+  mockr.toast('Delay ' + (value === null ? 'cleared on ' : 'set on ') + ep.url, 'ok');
+  await load();
+}
+
+list.addEventListener('focusout', function (event) {
+  if (event.target.getAttribute('data-role') === 'delay') commitDelay(event.target);
+});
+list.addEventListener('keydown', function (event) {
+  if (event.key === 'Enter' && event.target.getAttribute('data-role') === 'delay') {
+    event.preventDefault();
+    commitDelay(event.target);
   }
 });
 

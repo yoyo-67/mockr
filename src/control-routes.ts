@@ -303,6 +303,25 @@ export async function handleControlRoute(
     return true;
   }
 
+  // POST /__mockr/endpoints/toggle — enable/disable a route at runtime.
+  // Recorder-independent: it mutates the live registry only (the Routes page
+  // switch), it records nothing.
+  if (path === '/__mockr/endpoints/toggle' && method === 'POST') {
+    const reqBody = body as { url: string; method?: string; enabled: boolean } | undefined;
+    if (!reqBody?.url || reqBody.enabled === undefined) { sendCorsJson(res, 400, { error: 'url and enabled required' }); return true; }
+    let found = false;
+    for (const ep of endpoints) {
+      const epUrl = typeof ep.url === 'string' ? ep.url : ep.url.source;
+      if (epUrl === reqBody.url && (!reqBody.method || (ep.method || 'ALL').toUpperCase() === reqBody.method.toUpperCase())) {
+        ep.disabled = !reqBody.enabled;
+        found = true;
+      }
+    }
+    if (!found) { sendCorsJson(res, 404, { error: `Endpoint not found: ${reqBody.url}` }); return true; }
+    sendCorsJson(res, 200, { url: reqBody.url, enabled: reqBody.enabled });
+    return true;
+  }
+
   if (!recorder) {
     sendCorsJson(res, 400, { error: 'Recorder not enabled. Use --recorder flag or recorder config option.' });
     return true;
@@ -501,20 +520,6 @@ export async function handleControlRoute(
     }
     if (!updated) { sendCorsJson(res, 404, { error: 'Endpoint not found or type unchanged' }); return true; }
     sendCorsJson(res, 200, { url: reqBody.url, type: reqBody.type });
-    return true;
-  }
-
-  // POST /__mockr/endpoints/toggle
-  if (path === '/__mockr/endpoints/toggle' && method === 'POST') {
-    const reqBody = body as { url: string; method?: string; enabled: boolean } | undefined;
-    if (!reqBody?.url || reqBody.enabled === undefined) { sendCorsJson(res, 400, { error: 'url and enabled required' }); return true; }
-    for (const ep of endpoints) {
-      const epUrl = typeof ep.url === 'string' ? ep.url : ep.url.source;
-      if (epUrl === reqBody.url && (!reqBody.method || (ep.method || 'ALL').toUpperCase() === reqBody.method.toUpperCase())) {
-        ep.disabled = !reqBody.enabled;
-      }
-    }
-    sendCorsJson(res, 200, { url: reqBody.url, enabled: reqBody.enabled });
     return true;
   }
 

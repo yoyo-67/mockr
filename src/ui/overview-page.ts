@@ -1,7 +1,7 @@
 import type { InternalEndpoint } from '../control-routes.js';
 import { endpointVerbs } from '../control-routes.js';
 import { deriveGroup } from '../scenario-registry.js';
-import { renderPage, esc } from './layout.js';
+import { renderPage, esc, renderVerbs } from './layout.js';
 
 /**
  * Overview — what this mock server is doing right now: how many routes it
@@ -95,10 +95,8 @@ export function renderOverviewPage(endpoints: InternalEndpoint[], state: Overvie
     .slice(0, 8)
     .map((ep) => {
       const url = typeof ep.url === 'string' ? ep.url : ep.url.source;
-      const verbs = endpointVerbs(ep)
-        .map((verb) => `<span class="verb ${esc(verb.toLowerCase())}">${esc(verb)}</span>`)
-        .join(' ');
-      return `<tr><td style="white-space:nowrap">${verbs}</td><td class="mono">${esc(url)}</td>${ep.disabled ? '<td><span class="badge off">disabled</span></td>' : '<td></td>'}</tr>`;
+      const verbs = renderVerbs(endpointVerbs(ep));
+      return `<tr><td>${verbs}</td><td class="mono">${esc(url)}</td>${ep.disabled ? '<td><span class="badge off">disabled</span></td>' : '<td></td>'}</tr>`;
     })
     .join('\n');
 
@@ -127,7 +125,7 @@ export function renderOverviewPage(endpoints: InternalEndpoint[], state: Overvie
       <h3 style="margin:0">Routes</h3>
       <a class="btn" href="/__mockr/ui/routes">All ${served.length} routes</a>
     </div>
-    ${served.length ? `<table><colgroup><col style="width:13rem"><col><col style="width:6rem"></colgroup><tbody>${routePreview}</tbody></table>` : '<div class="empty">No mock routes registered — every request is proxied.</div>'}
+    ${served.length ? `<table><colgroup><col style="width:8.5rem"><col><col style="width:6rem"></colgroup><tbody>${routePreview}</tbody></table>` : '<div class="empty">No mock routes registered — every request is proxied.</div>'}
   </div>
 </div>
 

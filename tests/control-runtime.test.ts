@@ -173,3 +173,28 @@ describe('GET /__mockr/endpoints without a recorder', () => {
     expect(list.every((e) => typeof e.group === 'string')).toBe(true);
   });
 });
+
+describe('endpoint enable/disable without a recorder', () => {
+  it('toggles an endpoint off and on (the Routes page switch)', async () => {
+    const server = await serve();
+    const off = await fetch(`${server.url}/__mockr/endpoints/toggle`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: '/api/todos', enabled: false }),
+    });
+    expect(off.status).toBe(200);
+
+    const list = (await (await fetch(`${server.url}/__mockr/endpoints`)).json()) as Array<{ url: string; enabled: boolean }>;
+    expect(list.find((e) => e.url === '/api/todos')?.enabled).toBe(false);
+    // Disabled endpoints fall through; with no proxy configured that is a 404.
+    expect((await fetch(`${server.url}/api/todos`)).status).toBe(404);
+
+    const on = await fetch(`${server.url}/__mockr/endpoints/toggle`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: '/api/todos', enabled: true }),
+    });
+    expect(on.status).toBe(200);
+    expect((await fetch(`${server.url}/api/todos`)).status).toBe(200);
+  });
+});
