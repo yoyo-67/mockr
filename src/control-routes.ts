@@ -14,12 +14,7 @@ import { createMatcher } from './router.js';
 import { generateInterface, urlToFileName, urlToTypeName } from './type-generator.js';
 import { generateOpenApi } from './openapi-generator.js';
 import { deriveGroup } from './scenario-registry.js';
-import { renderOverviewPage } from './ui/overview-page.js';
-import { renderRoutesPage } from './ui/routes-page.js';
-import { renderConsolePage } from './ui/console-page.js';
-import { renderTrafficPage } from './ui/traffic-page.js';
-import { renderScenariosPage } from './ui/scenarios-page.js';
-import { renderSettingsPage } from './ui/settings-page.js';
+import { renderShell, findUiPage, readUiAsset } from './ui/shell.js';
 import type { ScenarioSiteState } from './scenario-registry.js';
 import { renderSwaggerPage } from './swagger-page.js';
 import { sendCorsJson, handleCorsOptions } from './http-utils.js';
@@ -73,6 +68,12 @@ export interface InternalEndpoint {
    * Wins over the global fault, never additive. Cleared by a reset.
    */
   fault?: FaultConfig;
+  /**
+   * Domain this endpoint belongs to: the name `mockGroup(name, …)` declared, or
+   * one derived from the URL. Used for grouping in the panel and as the
+   * operation's OpenAPI tag — never by matching.
+   */
+  group?: string;
   /** WebSocket runtime when the endpoint was declared with `ws: ws({...})`. */
   wsRuntime?: WsRuntime;
   /**
@@ -164,35 +165,51 @@ export async function handleControlRoute(
     return false; // handled separately in server.ts
   }
 
-  // UI — overview at `/__mockr/`, one page per section under `/__mockr/ui/`.
+  // UI — the React control panel. Every page route serves the same shell; the
+  // bundle reads the path and renders that page, so deep links keep working.
   if ((path === '/__mockr' || path === '/__mockr/') && method === 'GET') {
-    sendHtml(res, renderOverviewPage(endpoints, {
-      scenarios: Object.keys(scenarios),
-      activeScenario,
-      pinnedSites: scenarioSites.filter((site) => site.pinned !== null).length,
-    }));
+    sendHtml(res, renderShell(findUiPage('')!));
+    return true;
+  }
+
+  if ((path === '/__mockr/ui/app.js' || path === '/__mockr/ui/app.css') && method === 'GET') {
+    const name = path.endsWith('.css') ? 'app.css' : 'app.js';
+    const asset = await readUiAsset(name);
+    if (!asset) {
+      sendCorsJson(res, 500, { error: `UI asset ${name} is missing — run \`npm run build:ui\`` });
+      return true;
+    }
+
+    // Each panel page is its own document, so the bundle is requested on every
+    // navigation: revalidate by ETag (304, no bytes) and gzip the first hit.
+    if (res.req?.headers['if-none-match'] === asset.etag) {
+      res.writeHead(304, { ETag: asset.etag, 'Cache-Control': 'no-cache' });
+      res.end();
+      return true;
+    }
+
+    const acceptsGzip = String(res.req?.headers['accept-encoding'] ?? '').includes('gzip');
+    const body = acceptsGzip ? asset.gzipped : asset.body;
+    res.writeHead(200, {
+      'Content-Type': asset.contentType,
+      'Content-Length': String(body.byteLength),
+      'Cache-Control': 'no-cache',
+      ETag: asset.etag,
+      'Access-Control-Allow-Origin': '*',
+      ...(acceptsGzip ? { 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding' } : {}),
+    });
+    res.end(body);
     return true;
   }
 
   if (path.startsWith('/__mockr/ui/') && method === 'GET') {
-    const page = path.slice('/__mockr/ui/'.length).replace(/\/$/, '');
-    const html =
-      page === 'routes' ? renderRoutesPage()
-      : page === 'console' ? renderConsolePage()
-      : page === 'traffic' ? renderTrafficPage()
-      : page === 'settings' ? renderSettingsPage()
-      : page === 'scenarios' ? renderScenariosPage({
-          scenarios: Object.keys(scenarios),
-          activeScenario,
-          scenarioSites,
-          pinnedRequestScenario,
-        })
-      : null;
-    if (html === null) {
-      sendCorsJson(res, 404, { error: `Unknown UI page: ${page}` });
+    const pageId = path.slice('/__mockr/ui/'.length).replace(/\/$/, '');
+    const page = findUiPage(pageId);
+    if (!page || page.id === '') {
+      sendCorsJson(res, 404, { error: `Unknown UI page: ${pageId}` });
       return true;
     }
-    sendHtml(res, html);
+    sendHtml(res, renderShell(page));
     return true;
   }
 
@@ -295,7 +312,7 @@ export async function handleControlRoute(
         filePath: ep.filePath || null,
         delay: ep.delay ?? null,
         fault: ep.fault ?? null,
-        group: deriveGroup(url),
+        group: ep.group ?? deriveGroup(url),
         hasParams: /:[A-Za-z0-9_]+/.test(url),
       };
     });

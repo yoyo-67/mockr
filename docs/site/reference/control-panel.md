@@ -25,6 +25,25 @@ filtered list — type to search, or narrow to one **group** (the domain mockr d
 URL, exported as the operation's OpenAPI `tag`, which also groups Swagger UI). `Copy as curl` gives you the same
 request for a terminal, and the last 20 sends are kept in the browser.
 
+## How it is built
+
+The panel is a React 19 + Tailwind 4 app bundled into two files mockr serves itself:
+
+```bash
+npm run build:ui     # esbuild + tailwind → src/ui/assets/app.{js,css}
+npm run dev:ui       # same, in watch mode while editing src/ui/app
+npm run build        # build:ui, then tsc, then copy the assets next to dist
+```
+
+Those assets are committed, so a linked checkout (running from `src/` through the `development`
+export condition) serves a working panel with no build step. React is bundled in rather than
+loaded from a CDN, so the panel works offline; assets are gzipped and ETag-revalidated, so a page
+navigation costs a 304 rather than a re-download.
+
+Routes and console operations are grouped by the name `mockGroup(name, …)` declared, falling back
+to a domain derived from the URL. The same value is the operation's OpenAPI `tag`, so Swagger UI
+groups identically.
+
 ## Runtime control APIs
 
 These are the routes the UI drives. They mutate live server state, never files on disk.

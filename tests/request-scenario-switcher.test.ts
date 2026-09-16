@@ -38,6 +38,12 @@ const pin = (url: string, name: string | null) =>
     body: JSON.stringify({ name }),
   });
 
+interface SiteState { group: string; url: string; method: string; names: string[]; pinned: string | null }
+interface PanelState { scenarios: string[]; activeScenario: string | null; requestScenario: { global: string | null; endpoints: SiteState[] } }
+/** What the control panel renders the scenarios page from. */
+const panelState = async (url: string): Promise<PanelState> =>
+  (await (await fetch(`${url}/__mockr/state`)).json()) as PanelState;
+
 describe('per-endpoint scenario names are discoverable', () => {
   it('records the declared names on the handler spec', () => {
     const [def] = groupWithScenarios() as unknown as Array<{
@@ -46,19 +52,18 @@ describe('per-endpoint scenario names are discoverable', () => {
     expect(def.methods.GET.scenarioNames).toEqual(['empty', 'down']);
   });
 
-  it('lists them on the scenarios page, under their endpoint', async () => {
+  it('lists them per endpoint in the state the panel renders from', async () => {
     const server = await serve();
-    const html = await (await fetch(`${server.url}/__mockr/ui/scenarios`)).text();
-    expect(html).toContain('data-scenario-url="/api/users"');
-    expect(html).toContain('data-scenario-name="empty"');
-    expect(html).toContain('data-scenario-name="down"');
+    const state = await panelState(server.url);
+    expect(state.requestScenario.endpoints).toContainEqual(
+      expect.objectContaining({ url: '/api/users', names: ['empty', 'down'] }),
+    );
   });
 
-  it('omits the section when no endpoint declares scenarios', async () => {
+  it('reports no sites when no endpoint declares scenarios', async () => {
     const server = await mockr({ endpoints: [{ url: '/api/ping', data: {} }] });
     open.push(server);
-    const html = await (await fetch(`${server.url}/__mockr/ui/scenarios`)).text();
-    expect(html).not.toContain('data-scenario-url=');
+    expect((await panelState(server.url)).requestScenario.endpoints).toEqual([]);
   });
 });
 
@@ -102,13 +107,10 @@ describe('POST /__mockr/request-scenario pins a scenario server-wide', () => {
     expect(res.status).toBe(503);
   });
 
-  it('marks the global pin selected on the scenarios page', async () => {
+  it('reports the global pin so the panel can mark it selected', async () => {
     const server = await serve();
     await pin(server.url, 'empty');
-    const html = await (await fetch(`${server.url}/__mockr/ui/scenarios`)).text();
-    expect(html).toContain(
-      '<button type="button" class="scenario active" data-scenario-global="1" data-scenario-name="empty">empty</button>',
-    );
+    expect((await panelState(server.url)).requestScenario.global).toBe('empty');
   });
 
   it('rejects a name no endpoint declares', async () => {
@@ -126,9 +128,9 @@ describe('config-level scenarios stay independent', () => {
     });
     open.push(server);
 
-    const html = await (await fetch(`${server.url}/__mockr/ui/scenarios`)).text();
-    expect(html).toContain('data-scenario="wiped"');
-    expect(html).toContain('data-scenario-url="/api/users"');
+    const state = await panelState(server.url);
+    expect(state.scenarios).toEqual(['wiped']);
+    expect(state.requestScenario.endpoints).toContainEqual(expect.objectContaining({ url: '/api/users' }));
 
     await fetch(`${server.url}/__mockr/scenario`, {
       method: 'POST',

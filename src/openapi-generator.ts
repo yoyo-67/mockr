@@ -164,7 +164,7 @@ export function generateOpenApi(endpoints: InternalEndpoint[], opts: GenerateOpt
 
     const oaPath = toOpenApiPath(ep.url);
     const params = pathParameters(ep.url);
-    const group = deriveGroup(ep.url);
+    const group = ep.group ?? deriveGroup(ep.url);
 
     if (ep.isData) {
       const shape = dataShape(ep, opts.recordHandles);

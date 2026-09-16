@@ -42,10 +42,20 @@ else
 fi
 echo "release: publishing $NAME@$VERSION"
 
+PUBLISH_LOG="$(mktemp)"
 if [[ -n "${NPM_OTP:-}" ]]; then
-  npm publish --access public --ignore-scripts --registry "$REGISTRY" --otp "$NPM_OTP"
+  npm publish --access public --ignore-scripts --registry "$REGISTRY" --otp "$NPM_OTP" 2>&1 | tee "$PUBLISH_LOG" || true
 else
-  npm publish --access public --ignore-scripts --registry "$REGISTRY"
+  npm publish --access public --ignore-scripts --registry "$REGISTRY" 2>&1 | tee "$PUBLISH_LOG" || true
+fi
+
+# A granular token with stage access lands the version in npm's staging area
+# instead of publishing it. Nothing local can promote it — say so plainly.
+if grep -q 'previously staged version' "$PUBLISH_LOG"; then
+  echo "release: $VERSION is STAGED, not published." >&2
+  echo "release: confirm it at https://www.npmjs.com/settings/$(node -p "require('./package.json').name.split('/')[0].replace('@','')")/staged-packages" >&2
+  echo "release: then re-run 'npm run release' to verify and tag." >&2
+  exit 1
 fi
 
 # Proof: npm reports success before the CDN serves the tarball, and an

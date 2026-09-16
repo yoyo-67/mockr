@@ -36,6 +36,7 @@ import {
   createScenarioPins,
   resolveSite,
   siteStates,
+  groupOf,
 } from './scenario-registry.js';
 import { createDataFileWatcher } from './data-file-watcher.js';
 import { lintEndpoints } from './lint.js';
@@ -294,6 +295,10 @@ export async function mockr<TEndpoints = Record<string, unknown>>(
   for (const def of config.endpoints || []) {
     const urlStr = typeof def.url === 'string' ? def.url : def.url.source;
     const matcher = createMatcher(def.url);
+    // Everything this def pushes belongs to the def's group, so the panel can
+    // section routes by the name `mockGroup(name, …)` declared rather than by a
+    // segment guessed from the URL.
+    const firstEndpointOfDef = endpoints.length;
 
     if ('data' in def && def.data !== undefined) {
       const key = def.idKey || 'id';
@@ -456,6 +461,9 @@ export async function mockr<TEndpoints = Record<string, unknown>>(
     // No `body` / `response` shorthand — use `data: T` (record) for static
     // payloads, or `handler` for custom status/headers.
     void urlStr;
+
+    const group = groupOf(def as { url: unknown; group?: string });
+    for (let i = firstEndpointOfDef; i < endpoints.length; i++) endpoints[i].group = group;
   }
 
   // Contract-drift checks: (matcher, verb) -> response schema, collected from
@@ -1221,6 +1229,9 @@ export async function mockr<TEndpoints = Record<string, unknown>>(
     // Machine-readable scenario state, so tests and scripts skip the HTML.
     if (path === '/__mockr/state' && method === 'GET') {
       return sendJson(res, 200, {
+        // Config scenario names, so the panel can render the switcher without a
+        // second source of truth for what the config declares.
+        scenarios: Object.keys(scenarios),
         activeScenario: activeScenarioName,
         requestScenario: {
           global: pinnedRequestScenario,

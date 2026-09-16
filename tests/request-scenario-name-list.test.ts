@@ -40,11 +40,18 @@ const pin = (url: string, name: string | null) =>
     body: JSON.stringify({ name }),
   });
 
+interface SiteState { group: string; url: string; method: string; names: string[]; pinned: string | null }
+interface PanelState { scenarios: string[]; activeScenario: string | null; requestScenario: { global: string | null; endpoints: SiteState[] } }
+/** What the control panel renders the scenarios page from. */
+const panelState = async (url: string): Promise<PanelState> =>
+  (await (await fetch(`${url}/__mockr/state`)).json()) as PanelState;
+
 describe('scenarios declared as a name list', () => {
-  it('lists the declared names on the scenarios page', async () => {
+  it('reports the declared names in the panel state', async () => {
     const server = await serve();
-    const html = await (await fetch(`${server.url}/__mockr/ui/scenarios`)).text();
-    for (const name of NAMES) expect(html).toContain(`data-scenario-name="${name}"`);
+    const state = await panelState(server.url);
+    const names = state.requestScenario.endpoints.flatMap((site) => site.names);
+    for (const name of NAMES) expect(names).toContain(name);
   });
 
   it('leaves req.scenario undefined when the request selects none', async () => {

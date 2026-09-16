@@ -201,6 +201,12 @@ describe('GET /__mockr/state', () => {
   });
 });
 
+interface SiteState { group: string; url: string; method: string; names: string[]; pinned: string | null }
+interface PanelState { scenarios: string[]; activeScenario: string | null; requestScenario: { global: string | null; endpoints: SiteState[] } }
+/** What the control panel renders the scenarios page from. */
+const panelState = async (url: string): Promise<PanelState> =>
+  (await (await fetch(`${url}/__mockr/state`)).json()) as PanelState;
+
 describe('domain grouping', () => {
   it('uses the name given to mockGroup', async () => {
     const [def] = broadcastGroup() as unknown as Array<{ group?: string }>;
@@ -212,27 +218,27 @@ describe('domain grouping', () => {
     expect(def.group).toBeUndefined();
   });
 
-  it('renders one section per group on the scenarios page', async () => {
+  it('reports a group per site, so the panel can section them', async () => {
     const server = await serve();
-    const html = await (await fetch(`${server.url}/__mockr/ui/scenarios`)).text();
+    const sites = (await panelState(server.url)).requestScenario.endpoints;
 
-    expect(html).toContain('data-group="broadcast"');
-    expect(html).toContain('data-group="chat"');
-    expect(html).toContain(`data-scenario-url="${HISTORY_URL}"`);
-    expect(html).toContain('data-scenario-method="POST"');
+    expect(sites.map((site) => site.group)).toContain('broadcast');
+    expect(sites.map((site) => site.group)).toContain('chat');
+    expect(sites).toContainEqual(expect.objectContaining({ url: HISTORY_URL, method: 'GET' }));
+    expect(sites.map((site) => site.method)).toContain('POST');
   });
 
-  it('marks the pinned button active on its own row', async () => {
+  it('reports the pin on its own site only', async () => {
     const server = await serve();
     await pin(server.url, { url: HISTORY_URL, method: 'GET', name: 'empty' });
 
-    const html = await (await fetch(`${server.url}/__mockr/ui/scenarios`)).text();
-    expect(html).toContain(
-      `<button type="button" class="scenario active" data-scenario-url="${HISTORY_URL}" data-scenario-method="GET" data-scenario-name="empty">empty</button>`,
+    const sites = (await panelState(server.url)).requestScenario.endpoints;
+    expect(sites).toContainEqual(
+      expect.objectContaining({ url: HISTORY_URL, method: 'GET', pinned: 'empty' }),
     );
-    // The other endpoint's own buttons stay unpinned.
-    expect(html).toContain(
-      '<button type="button" class="scenario" data-scenario-url="/api/v1/chat/messages/" data-scenario-method="GET" data-scenario-name="empty">empty</button>',
+    // The other endpoint keeps no pin of its own.
+    expect(sites).toContainEqual(
+      expect.objectContaining({ url: '/api/v1/chat/messages/', method: 'GET', pinned: null }),
     );
   });
 });

@@ -17,7 +17,7 @@
     "README.md"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "npm run build:ui && tsc -p tsconfig.build.json && node scripts/copy-ui-assets.mjs",
     "clean": "rm -rf dist",
     "prepublishOnly": "npm run clean && npm run build && npm test",
     "test": "vitest run && vitest run --config vitest.typecheck.config.ts",
@@ -29,12 +29,25 @@
     "docs:build": "vitepress build docs/site",
     "docs:preview": "vitepress preview docs/site",
     "publish": "npm publish --access public --registry https://registry.npmjs.org",
-    "release": "./scripts/release.sh"
+    "release": "./scripts/release.sh",
+    "build:ui": "node scripts/build-ui.mjs",
+    "dev:ui": "node scripts/build-ui.mjs --watch",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.ui.json"
   },
   "devDependencies": {
+    "@tailwindcss/cli": "^4.3.3",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^25.5.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
     "@types/ws": "^8.18.1",
+    "esbuild": "^0.28.2",
     "fast-check": "^4.8.0",
+    "jsdom": "^29.1.1",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^5.7.0",
     "vitepress": "^1.6.4",

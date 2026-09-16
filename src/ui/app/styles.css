@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+/*
+ * Panel theme. Tailwind v4 keeps design tokens in CSS, so the light/dark
+ * palette lives here as custom properties and the components reference them
+ * through Tailwind's arbitrary-value syntax (`bg-panel`, `text-muted`, …).
+ */
+@theme {
+  --color-ground: #f6f7f9;
+  --color-panel: #ffffff;
+  --color-line: #e3e5ea;
+  --color-ink: #171a1f;
+  --color-muted: #6a7080;
+  --color-accent: #3b5bdb;
+  --color-accent-soft: #e8ecfd;
+  --color-ok: #2b8a3e;
+  --color-warn: #d9480f;
+  --color-danger: #c92a2a;
+
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+}
+
+@layer theme {
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --color-ground: #0f1115;
+      --color-panel: #171a20;
+      --color-line: #272b34;
+      --color-ink: #e8eaf0;
+      --color-muted: #949bab;
+      --color-accent: #7c93f8;
+      --color-accent-soft: #1f2540;
+      --color-ok: #51cf66;
+      --color-warn: #ffa94d;
+      --color-danger: #ff6b6b;
+    }
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: light dark;
+  }
+  body {
+    margin: 0;
+    background: var(--color-ground);
+    color: var(--color-ink);
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 14px;
+    line-height: 1.55;
+  }
+  ::placeholder {
+    color: var(--color-muted);
+  }
+}

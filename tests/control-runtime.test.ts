@@ -198,3 +198,34 @@ describe('endpoint enable/disable without a recorder', () => {
     expect((await fetch(`${server.url}/api/todos`)).status).toBe(200);
   });
 });
+
+describe('endpoint groups', () => {
+  it('uses the name mockGroup declared, not a segment guessed from the URL', async () => {
+    // URL-derived would be 'messages'; the declared name must win.
+    const group = mockGroup<{ '/api/v1/messages/': { id: string }[] }>({ name: 'broadcast' })
+      .data('/api/v1/messages/', [{ id: '1' }])
+      .done();
+    const server = await mockr({ endpoints: group as never });
+    open.push(server);
+
+    const list = (await (await fetch(`${server.url}/__mockr/endpoints`)).json()) as Array<{ url: string; group: string }>;
+    expect(list[0].group).toBe('broadcast');
+
+    // The OpenAPI tag follows the same group, so Swagger UI and the console agree.
+    const doc = (await (await fetch(`${server.url}/__mockr/openapi.json`)).json()) as {
+      tags?: Array<{ name: string }>;
+      paths: Record<string, Record<string, { tags?: string[] }>>;
+    };
+    expect(doc.tags?.map((tag) => tag.name)).toEqual(['broadcast']);
+    expect(doc.paths['/api/v1/messages/'].get.tags).toEqual(['broadcast']);
+  });
+
+  it('falls back to the URL-derived group when mockGroup is unnamed', async () => {
+    const group = mockGroup<{ '/api/todos': { id: string }[] }>().data('/api/todos', [{ id: '1' }]).done();
+    const server = await mockr({ endpoints: group as never });
+    open.push(server);
+
+    const list = (await (await fetch(`${server.url}/__mockr/endpoints`)).json()) as Array<{ url: string; group: string }>;
+    expect(list[0].group).toBe('todos');
+  });
+});
