@@ -213,6 +213,15 @@ export async function handleControlRoute(
     return true;
   }
 
+  // Liveness/readiness probe for a hosted mockr — answered from the process
+  // itself, never from the proxy target, so a flaky dev env upstream can't take
+  // the mock server out of service. Kept ahead of every other control route so
+  // it stays the cheapest thing the server can answer.
+  if (path === '/__mockr/health' && (method === 'GET' || method === 'HEAD')) {
+    sendCorsJson(res, 200, { ok: true });
+    return true;
+  }
+
   // Swagger UI — HTML shell that loads Swagger UI from a CDN and renders the
   // live /__mockr/openapi.json export (standalone-tool escape hatch). See CONTEXT.md.
   if (path === '/__mockr/swagger' && method === 'GET') {

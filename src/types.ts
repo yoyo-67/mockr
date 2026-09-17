@@ -321,6 +321,23 @@ export interface MockrConfig<TEndpoints = Record<string, unknown>> {
      * curl send no auth, mockr supplies it. See CONTEXT.md.
      */
     headers?: Record<string, string>;
+    /**
+     * Treat mockr as the origin the browser talks to — a hosted mock server
+     * on its own hostname, rather than a hop behind a dev server.
+     *
+     * Nothing in front of mockr then sets the `x-forwarded-*` headers, so it
+     * declares them from the incoming request: an upstream that reads them
+     * (Django `USE_X_FORWARDED_HOST`, Rails `TrustProxy`) builds SSO
+     * `redirect_uri` and absolute `Location` back at the mock host instead of
+     * its own, keeping the browser — and its session cookie — on one origin
+     * through login. Upstream cookies also keep their `Secure` flag, since a
+     * hosted mock host is served over TLS.
+     *
+     * Off by default: behind a dev server (`xfwd: true`) those headers already
+     * arrive, and stripping `Secure` is what makes cookies stick on
+     * `http://localhost`.
+     */
+    edge?: boolean;
   };
   tui?: boolean;
   recorder?: { sessionsDir?: string; mocksDir?: string; serverFile?: string };

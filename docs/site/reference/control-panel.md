@@ -109,6 +109,17 @@ POST /__mockr/reset                                   → same as `server.reset(
 `POST /__mockr/reset` restores every store, swapped handler, per-route delay and fault, scenario
 pin, and the runtime global delay/fault.
 
+### Health
+
+```http
+GET|HEAD /__mockr/health                              → 200 { ok: true }
+```
+
+Answered from the process itself, never from the proxy target, so an unreachable upstream
+can't fail a liveness or readiness probe. Like every `/__mockr/*` route it stays out of the
+request log, so probe traffic doesn't fill it. See
+[hosting mockr as the origin](/reference/proxy#hosting-mockr-as-the-origin).
+
 ### Registry and export
 
 ```http

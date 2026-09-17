@@ -210,6 +210,9 @@ export async function mockr<TEndpoints = Record<string, unknown>>(
   let proxyTarget = config.proxy?.target ?? null;
   const proxyTargets = config.proxy?.targets ?? null;
   const proxyHeaders = config.proxy?.headers ?? null;
+  // Edge mode: mockr is the origin the browser talks to (hosted mock server),
+  // not a hop behind a dev server. See handleProxy for what it changes.
+  const proxyEdge = config.proxy?.edge === true;
   let activeScenarioName: string | null = null;
 
   // Per-endpoint record handles (for `data: T` non-array endpoints).
@@ -917,6 +920,21 @@ export async function mockr<TEndpoints = Record<string, unknown>>(
     for (const [k, v] of Object.entries(headers)) {
       if (v && !stripReq.has(k.toLowerCase())) fetchHeaders[k] = Array.isArray(v) ? v.join(', ') : v;
     }
+    // Edge mode: nothing in front of mockr sets the forwarded headers, so it
+    // declares them itself from the request the browser actually made. Without
+    // this the upstream sees only its own hostname and builds SSO redirect_uri
+    // / absolute Location pointing at itself, dropping the browser out of the
+    // mock host (and its session) mid-login.
+    if (proxyEdge) {
+      const incomingHost = headers['host'];
+      const hostValue = Array.isArray(incomingHost) ? incomingHost[0] : incomingHost;
+      if (!headers['x-forwarded-host'] && hostValue) headers = { ...headers, 'x-forwarded-host': hostValue };
+      if (!headers['x-forwarded-proto']) headers = { ...headers, 'x-forwarded-proto': 'http' };
+      for (const k of ['x-forwarded-host', 'x-forwarded-proto'] as const) {
+        const v = headers[k];
+        if (typeof v === 'string') fetchHeaders[k] = v;
+      }
+    }
     // Rewrite Origin + Referer so server-side CSRF checks pass.
     // When upstream uses USE_X_FORWARDED_HOST (Django) / TrustProxy (Rails)
     // it computes get_host() from X-Forwarded-Host, and CSRF expects Origin
@@ -963,10 +981,14 @@ export async function mockr<TEndpoints = Record<string, unknown>>(
     res.headers.forEach((val, key) => { if (!skipHeaders.has(key.toLowerCase())) resHeaders[key] = val; });
     const setCookies = res.headers.getSetCookie?.() ?? [];
     if (setCookies.length) {
-      // Strip Domain and Secure so cookies stick on localhost over HTTP.
-      resHeaders['set-cookie'] = setCookies.map((c) =>
-        c.replace(/;\s*Domain=[^;]+/i, '').replace(/;\s*Secure/i, ''),
-      );
+      // Strip Domain so a cookie scoped to the upstream host still sticks on
+      // the host the browser is on. Secure also goes on the dev-proxy path
+      // (localhost over HTTP would drop it), but is kept in edge mode: the
+      // hosted mock server is served over TLS, and SameSite=None needs it.
+      resHeaders['set-cookie'] = setCookies.map((c) => {
+        const noDomain = c.replace(/;\s*Domain=[^;]+/i, '');
+        return proxyEdge ? noDomain : noDomain.replace(/;\s*Secure/i, '');
+      });
     }
 
     if (res.status >= 300 && res.status < 400) {
