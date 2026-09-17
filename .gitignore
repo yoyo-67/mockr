@@ -7,3 +7,5 @@ docs/site/.vitepress/dist
 docs/site/.vitepress/cache
 /.serena
 examples/**/.data
+src/ui/assets/app.js
+src/ui/assets/app.css

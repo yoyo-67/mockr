@@ -19,6 +19,7 @@ import type {
 import type { HandlerSchemas, Route } from './routes.js';
 import { buildRoutes, listCrud, recordCrud, resetRoute } from './routes.js';
 import { handleControlRequest } from './control.js';
+import { handlePanelRequest } from './panel.js';
 
 /**
  * The mock dispatch with no server under it: one `Request` in, one `Response`
@@ -198,8 +199,13 @@ export function createBrowserRuntime<TEndpoints = Record<string, unknown>>(
       const path = url.pathname;
       const method = request.method.toUpperCase();
 
-      // Control routes answer before anything else and are never logged — the
-      // panel polling itself must not show up in its own feed.
+      // The panel's own documents and bundle, then the control API: both answer
+      // before any mock and are never logged — the panel polling itself must
+      // not show up in its own feed.
+      const panel = handlePanelRequest(request);
+      if (panel) return panel;
+
+
       const control = await handleControlRequest(request, {
         routes,
         requestLog,
