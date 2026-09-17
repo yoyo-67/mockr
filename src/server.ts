@@ -15,6 +15,7 @@ import type {
   EndpointDef,
 } from './types.js';
 import type { EndpointHandle } from './endpoint-handle.js';
+import { writeJsonFile } from './json-file.js';
 import { createListHandle } from './list-handle.js';
 import { createRecordHandle, type RecordHandle } from './record-handle.js';
 import { createRequestLog, type RequestLogDraft } from './request-log.js';
@@ -251,7 +252,7 @@ export async function mockr<TEndpoints = Record<string, unknown>>(
       filePath,
     };
     if (Array.isArray(initial)) {
-      ep.listHandle = createListHandle(initial as Record<string, unknown>[], { idKey });
+      ep.listHandle = createListHandle(initial as Record<string, unknown>[], { idKey, writeJsonFile });
     } else if (typeof initial === 'object' && initial !== null) {
       recordHandles.set(ep, createRecordHandle(initial as object));
     } else {
@@ -346,7 +347,7 @@ export async function mockr<TEndpoints = Record<string, unknown>>(
       // Hot-reload: update handle when the file changes.
       dataFileWatcher.register(filePath, (newData: unknown) => {
         if (Array.isArray(newData)) {
-          if (!ep.listHandle) ep.listHandle = createListHandle(newData as Record<string, unknown>[], { idKey: key });
+          if (!ep.listHandle) ep.listHandle = createListHandle(newData as Record<string, unknown>[], { idKey: key, writeJsonFile });
           else ep.listHandle.replaceData(newData as Record<string, unknown>[]);
         } else if (typeof newData === 'object' && newData !== null) {
           ep.staticBody = newData;
@@ -788,7 +789,7 @@ export async function mockr<TEndpoints = Record<string, unknown>>(
   /** Build a partition's handle from a seed value, choosing list vs record by shape. */
   function fillPartition(ep: InternalEndpoint, part: DataPartition, value: unknown): void {
     if (Array.isArray(value)) {
-      part.listHandle = createListHandle(value as Record<string, unknown>[], { idKey: ep.idKey });
+      part.listHandle = createListHandle(value as Record<string, unknown>[], { idKey: ep.idKey, writeJsonFile });
     } else if (value && typeof value === 'object') {
       part.recordHandle = createRecordHandle(value as object);
     } else {

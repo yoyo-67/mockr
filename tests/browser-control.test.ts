@@ -196,7 +196,12 @@ describe('browser runtime control API', () => {
   it('reports no proxy target — in a browser the upstream is the network', async () => {
     const res = await get(runtime(), '/__mockr/target');
 
-    expect(await res?.json()).toEqual({ target: null, targets: null, enabled: false });
+    expect(await res?.json()).toEqual({
+      target: null,
+      targets: null,
+      enabled: false,
+      runtime: 'worker',
+    });
   });
 
   it('resets stores, delay, fault and the log', async () => {

@@ -48,6 +48,31 @@ await mockr({ port: 4000, groups: [todos] });
 
 The old `handler()` / `endpoints()` functions are deprecated in favor of `mockGroup()` — see [MIGRATION.md](./MIGRATION.md).
 
+## No server: run the mocks in the browser
+
+The same mocks can be served by a service worker, so a deployed dev build is
+reviewable with mock data and nobody has to run node:
+
+```ts
+// mockr-sw.ts — its own bundle, served from the app root
+import { startMockrWorker } from '@yoyo-org/mockr/browser';
+import { groups } from './mocks';
+
+startMockrWorker({ groups, hosts: ['*.dev.example.com'] });
+```
+
+```ts
+// the app, dev builds only
+import { installMockrConsole } from '@yoyo-org/mockr/browser';
+
+installMockrConsole({ hosts: ['*.dev.example.com'], widget: true });
+```
+
+Then, in the page: `mockr.on()` to switch mocks on for **your** browser,
+`mockr.panel()` for the control panel, `mockr.off()` to go back to the real
+backend. Opt-in per viewer, and refused outright on any host you don't list.
+See the [browser runtime reference](https://yoyo-67.github.io/mockr/reference/browser).
+
 ## Where to next
 
 - [Concepts](https://yoyo-67.github.io/mockr/concepts) — the data-driven mental model

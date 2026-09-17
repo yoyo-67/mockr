@@ -2,6 +2,7 @@ import { createListHandle, type ListHandle, type ListHandleOptions } from './lis
 import { createRecordHandle, type RecordHandle } from './record-handle.js';
 import type { WsEndpoint, WsHandle } from './ws.js';
 import type { EndpointDelay } from './types.js';
+import { writeJsonFile } from './json-file.js';
 
 /**
  * Runtime delay control surface exposed on every server-vended endpoint
@@ -66,7 +67,7 @@ export function createEndpointHandle<T extends readonly unknown[] | object>(
   opts: EndpointHandleOptions = {},
 ): EndpointHandle<T> {
   if (Array.isArray(initial)) {
-    return createListHandle(initial, opts) as EndpointHandle<T>;
+    return createListHandle(initial, { writeJsonFile, ...opts }) as EndpointHandle<T>;
   }
   return createRecordHandle(initial as object) as EndpointHandle<T>;
 }

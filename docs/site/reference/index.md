@@ -15,6 +15,7 @@ Type surface and API contracts. The [tutorial](/tutorial/) is the place to start
 | [Verify](/reference/verify) | `responseSchema` + `verify` / `--verify` contract-drift checks |
 | [Recorder](/reference/recorder) | Chrome extension, `recorder.mocksDir`, server file patching |
 | [Control panel](/reference/control-panel) | `/__mockr/` UI + runtime control APIs: delay, faults, request log, store editing, reset |
+| [Browser runtime](/reference/browser) | Service worker: `startMockrWorker`, `window.mockr`, host gating, panel in the browser |
 | [CLI](/reference/cli) | `--port` / `--proxy` / `--recorder` / `--verify` / `--tui` |
 | [Config](/reference/config) | `MockrConfig` shape, `groups`, top-level options |
 

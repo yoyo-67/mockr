@@ -30,6 +30,30 @@ const BASE = {
 };
 
 describe('Overview page', () => {
+  it('says requests fall through to the network when a service worker is serving', async () => {
+    // The same panel serves two runtimes. Under a worker there is no proxy
+    // target at all — an unmocked request is simply the one the app would have
+    // made — so saying "unmocked → 404" there would be a lie.
+    stub = stubFetch({
+      ...BASE,
+      '/__mockr/target': { target: null, targets: null, enabled: false, runtime: 'worker' },
+    });
+    renderPage(<OverviewPage />);
+
+    expect(await screen.findByText('unmocked → network')).toBeDefined();
+    expect(screen.getByText(/service worker/i)).toBeDefined();
+  });
+
+  it('says unmocked requests 404 when a server with no target is serving', async () => {
+    stub = stubFetch({
+      ...BASE,
+      '/__mockr/target': { target: null, targets: null, enabled: false, runtime: 'server' },
+    });
+    renderPage(<OverviewPage />);
+
+    expect(await screen.findByText('unmocked → 404')).toBeDefined();
+  });
+
   it('summarises routes, scenario, latency, faults and proxy target', async () => {
     stub = stubFetch(BASE);
     renderPage(<OverviewPage />);

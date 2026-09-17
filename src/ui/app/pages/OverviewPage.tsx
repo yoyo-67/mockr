@@ -80,7 +80,15 @@ export function OverviewPage() {
   const pinned = state?.requestScenario.endpoints.filter((site) => site.pinned !== null).length ?? 0;
 
   return (
-    <Page href="/__mockr/" title="Overview" subtitle="Local mock server. Unmocked requests are proxied upstream.">
+    <Page
+      href="/__mockr/"
+      title="Overview"
+      subtitle={
+        target?.runtime === 'worker'
+          ? 'Served by a service worker in this browser. Unmocked requests go to the real backend.'
+          : 'Local mock server. Unmocked requests are proxied upstream.'
+      }
+    >
       <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(11rem,1fr))]">
         <Card label="Routes" value={endpoints.length} sub={disabled ? `${disabled} disabled` : 'all enabled'} />
         <Card label="Groups" value={groups.size} />
@@ -104,10 +112,18 @@ export function OverviewPage() {
           value={
             // A URL is one long token: truncate rather than let it wrap mid-port.
             <span title={target?.target ?? undefined} className="block truncate font-mono text-[13px]">
-              {target?.target ?? 'none'}
+              {target?.target ?? (target?.runtime === 'worker' ? 'network' : 'none')}
             </span>
           }
-          sub={target?.target ? (target.enabled ? undefined : 'disabled') : 'unmocked → 404'}
+          sub={
+            target?.target
+              ? target.enabled
+                ? undefined
+                : 'disabled'
+              : target?.runtime === 'worker'
+                ? 'unmocked → network'
+                : 'unmocked → 404'
+          }
         />
       </div>
 

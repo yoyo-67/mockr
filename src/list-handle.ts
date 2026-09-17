@@ -1,9 +1,16 @@
-import { writeFile } from 'node:fs/promises';
+/**
+ * Writes a JSON snapshot to disk. Injected rather than imported, so this
+ * module — the store every runtime shares — stays free of `node:fs` and can
+ * be bundled into a service worker.
+ */
+export type JsonFileWriter = (path: string, contents: string) => Promise<void>;
 
 /** Options accepted by `createListHandle`. */
 export interface ListHandleOptions {
   /** Field name used as the id (defaults to `'id'`). */
   idKey?: string;
+  /** Backs `handle.save(path)`. Without it, saving throws. */
+  writeJsonFile?: JsonFileWriter;
 }
 
 /**
@@ -181,7 +188,10 @@ export function createListHandle<T>(
     },
 
     async save(path: string) {
-      await writeFile(path, JSON.stringify(data, null, 2), 'utf-8');
+      if (!opts.writeJsonFile) {
+        throw new Error('mockr: handle.save() writes a file, which the browser runtime cannot do');
+      }
+      await opts.writeJsonFile(path, JSON.stringify(data, null, 2));
     },
 
     replaceData(items) {

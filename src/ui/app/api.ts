@@ -39,6 +39,12 @@ export interface TargetState {
   target: string | null;
   targets: Record<string, string> | null;
   enabled: boolean;
+  /**
+   * Which runtime is answering. A service worker has no proxy target at all —
+   * an unmocked request is just the one the app would have made — so the panel
+   * reads this before saying where unmocked requests go.
+   */
+  runtime?: 'server' | 'worker';
 }
 
 export interface RequestEntry {

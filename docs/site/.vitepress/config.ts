@@ -55,6 +55,7 @@ export default defineConfig({
             { text: 'Verify', link: '/reference/verify' },
             { text: 'Recorder', link: '/reference/recorder' },
             { text: 'Control panel', link: '/reference/control-panel' },
+            { text: 'Browser runtime', link: '/reference/browser' },
             { text: 'CLI', link: '/reference/cli' },
             { text: 'Config', link: '/reference/config' },
           ],

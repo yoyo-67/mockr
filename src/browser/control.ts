@@ -292,9 +292,9 @@ export async function handleControlRequest(
 
   if (path === '/__mockr/target' && (method === 'GET' || method === 'PUT')) {
     // There is no proxy target in a browser: an unmocked request goes to
-    // whatever the app was already talking to. Reported as disabled so the
-    // panel's Settings page shows the truth rather than an empty control.
-    return json({ target: null, targets: null, enabled: false });
+    // whatever the app was already talking to. Reported as disabled, with the
+    // runtime named, so the panel can say that rather than claiming a 404.
+    return json({ target: null, targets: null, enabled: false, runtime: 'worker' });
   }
 
   if (path === '/__mockr/reset' && method === 'POST') {

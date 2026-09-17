@@ -20,6 +20,7 @@ import { renderSwaggerPage } from './swagger-page.js';
 import { sendCorsJson, handleCorsOptions } from './http-utils.js';
 import { checkDelayValue } from './config-validator.js';
 import { addEndpointToServerFile, removeEndpointFromServerFile, updateUrlInServerFile, changeToHandlerInServerFile } from './server-file-patcher.js';
+import { writeJsonFile } from './json-file.js';
 
 /** Raw HTTP response shape used by static/legacy code paths. */
 export interface StaticResponse {
@@ -538,7 +539,7 @@ export async function handleControlRoute(
         ep.activeHandler = null;
         const b = ep.staticBody;
         if (Array.isArray(b) && (!ep.listHandle || ep.listHandle.count() === 0)) {
-          ep.listHandle = createListHandle(b as Record<string, unknown>[], { idKey: ep.idKey });
+          ep.listHandle = createListHandle(b as Record<string, unknown>[], { idKey: ep.idKey, writeJsonFile });
         }
         updated = true;
       }
@@ -779,7 +780,7 @@ async function handleMap(
       const epUrl = typeof ep.url === 'string' ? ep.url : null;
       if (epUrl === pathname && (!ep.method || ep.method.toUpperCase() === epMethod)) {
         if (isArray) {
-          ep.listHandle = createListHandle(bodyData as Record<string, unknown>[], { idKey: ep.idKey });
+          ep.listHandle = createListHandle(bodyData as Record<string, unknown>[], { idKey: ep.idKey, writeJsonFile });
           ep.isData = true;
           ep.isStatic = false;
           ep.isHandler = false;
@@ -815,7 +816,7 @@ async function handleMap(
           url: pathname,
           method: epMethod === 'GET' ? undefined : epMethod,
           matcher: createMatcher(pathname),
-          listHandle: createListHandle(bodyData as Record<string, unknown>[], { idKey: 'id' }),
+          listHandle: createListHandle(bodyData as Record<string, unknown>[], { idKey: 'id', writeJsonFile }),
           staticBody: undefined,
           staticResponse: { status: 200, headers: {}, body: undefined },
           activeHandler: null,

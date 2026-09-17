@@ -215,6 +215,10 @@ export function handleRuntimeControl(
         target: deps.getProxyTarget() ?? null,
         targets: deps.getProxyTargets(),
         enabled: deps.isProxyEnabled(),
+        // Which runtime answered. The same panel is served by the node server
+        // and by the service worker, and what happens to an unmocked request
+        // differs between them.
+        runtime: 'server',
       });
       return true;
     }
