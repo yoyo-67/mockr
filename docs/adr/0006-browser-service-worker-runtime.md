@@ -34,10 +34,14 @@ per browser, with the control panel served by the worker.
   shared constants (`crud-matrix.ts`) and by a control-API contract test written
   against the shapes the panel's own fetch client declares.
 - **Endpoint forms that need a filesystem or a socket are refused at
-  construction**, not silently skipped: `dataFile`, `file`, `ws`, and param'd
-  `.data` stores (ADR-0002 partitioning is not implemented here, and serving one
-  unpartitioned would bleed one param-set's writes into another's reads).
-  `handle.save(path)` throws. Loud beats different.
+  construction**, not silently skipped: `dataFile`, `file`, `ws`, and RegExp
+  urls. `handle.save(path)` throws. Loud beats different.
+- **Param'd `.data` stores are partitioned here too** (ADR-0002): one store per
+  resolved param-set, `ctx.endpoint()` resolving the partition from the current
+  request's params and throwing rather than guessing when it cannot. They were
+  refused at first — the refusal was the honest placeholder until the semantics
+  were mirrored, because serving one unpartitioned bleeds one param-set's writes
+  into another's reads, which is the bug ADR-0002 exists to prevent.
 - **`ctx.forward()` is `fetch`.** In a browser the upstream is whatever the app
   would have talked to anyway, so there is no proxy target to configure;
   `/__mockr/target` reports `{ enabled: false, runtime: 'worker' }` and the

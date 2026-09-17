@@ -108,6 +108,15 @@ function faultState(deps: BrowserControlDeps): unknown {
 function storeState(route: Route): unknown {
   if (route.list) return { url: route.url, kind: 'list', data: route.list.data };
   if (route.record) return { url: route.url, kind: 'record', data: route.record.data };
+  // One store per param-set, so there is no single body to show or replace —
+  // read-only here, as on the server.
+  if (route.partitions) {
+    return {
+      url: route.url,
+      kind: 'partitioned',
+      data: [...route.partitions.keys()],
+    };
+  }
 
   return { url: route.url, kind: 'none', data: null };
 }
@@ -256,6 +265,9 @@ export async function handleControlRequest(
       if (method === 'PUT') {
         const body = await readJson();
         const data = body.data;
+        if (route.partitions) {
+          return json({ error: `Endpoint ${route.url} keeps one store per param-set — read-only here` }, 400);
+        }
         if (route.list) {
           if (!Array.isArray(data)) return json({ error: 'A list store takes an array' }, 400);
           route.list.data = data as Record<string, unknown>[];

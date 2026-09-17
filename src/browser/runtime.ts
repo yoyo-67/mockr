@@ -19,7 +19,17 @@ import type {
   ScenarioSetup,
 } from '../types.js';
 import type { HandlerSchemas, Route } from './routes.js';
-import { buildRoutes, listCrud, recordCrud, resetRoute } from './routes.js';
+import {
+  buildRoutes,
+  fillPartition,
+  getOrCreatePartition,
+  listCrud,
+  paramNames,
+  partitionCrud,
+  partitionKey,
+  recordCrud,
+  resetRoute,
+} from './routes.js';
 import { handleControlRequest } from './control.js';
 import { handlePanelRequest } from './panel.js';
 
@@ -218,9 +228,38 @@ export function createBrowserRuntime<TEndpoints = Record<string, unknown>>(
     return routes.find((route) => route.url === url);
   }
 
-  function storeHandle(url: string): unknown {
+  /**
+   * The store behind `ctx.endpoint(url)`. For a partitioned store the partition
+   * comes from the *current* request's path params (ADR-0002), so a write from
+   * another URL lands in the same project's data — and throws rather than
+   * guessing when the current request has no such param.
+   */
+  function storeHandle(url: string, currentParams: Record<string, string> = {}): unknown {
     const route = findRoute(url);
     if (!route) throw new Error(`mockr: no endpoint registered for ${url}`);
+
+    if (route.partitions) {
+      const params: Record<string, string> = {};
+      for (const name of paramNames(route.url)) {
+        const value = currentParams[name];
+        if (value === undefined) {
+          throw new Error(
+            `mockr: cannot resolve partition for ${url} — the current request has no ':${name}' param`,
+          );
+        }
+        params[name] = value;
+      }
+      const partition = getOrCreatePartition(route, partitionKey(params));
+      if (!partition.loaded && !partition.list && !partition.record) {
+        // Reached from a handler before any read seeded it: the write owns the
+        // store as it is, which is the server's no-empty-latch rule.
+        fillPartition(route, partition, typeof route.seed === 'function' ? [] : structuredClone(route.seed));
+        partition.loaded = true;
+      }
+      if (partition.list) return partition.list;
+      if (partition.record) return partition.record;
+    }
+
     if (route.list) return route.list;
     if (route.record) return route.record;
     throw new Error(`mockr: endpoint ${url} has no data store`);
@@ -242,13 +281,13 @@ export function createBrowserRuntime<TEndpoints = Record<string, unknown>>(
     const scenarioFn = configScenarios[name] as
       | ((setup: { endpoint: (url: string) => unknown }) => void)
       | undefined;
-    scenarioFn?.({ endpoint: storeHandle });
+    scenarioFn?.({ endpoint: (url: string) => storeHandle(url) });
     activeScenario = name;
   }
 
-  function makeContext(request: Request): HandlerContext {
+  function makeContext(request: Request, params: () => Record<string, string>): HandlerContext {
     return {
-      endpoint: ((url: string) => storeHandle(url)) as HandlerContext['endpoint'],
+      endpoint: ((url: string) => storeHandle(url, params())) as HandlerContext['endpoint'],
       forward: (async (patch?: { path?: string; method?: string; headers?: Record<string, string>; body?: unknown }) => {
         const target = patch?.path ? new URL(patch.path, request.url).toString() : request.url;
         const init: RequestInit = { method: patch?.method ?? request.method };
@@ -317,7 +356,10 @@ export function createBrowserRuntime<TEndpoints = Record<string, unknown>>(
 
       const query = parseQuery(request.url);
       const body = await readBody(request);
-      const ctx = makeContext(request);
+      // The params of the endpoint currently dispatching, which is what a
+      // partitioned `ctx.endpoint()` resolves against.
+      let currentParams: Record<string, string> = {};
+      const ctx = makeContext(request, () => currentParams);
 
       for (const route of routes) {
         if (route.disabled) continue;
@@ -325,11 +367,30 @@ export function createBrowserRuntime<TEndpoints = Record<string, unknown>>(
         const matched = route.matcher(path);
         const isStorePath =
           route.list !== null && (path === route.url || path.startsWith(route.url + '/'));
-        if (!matched && !isStorePath) continue;
+
+        // A partitioned store also answers its `/{id}` item sub-path, matched
+        // separately so the id does not get read as a path param.
+        let partitionParams: Record<string, string> | null = null;
+        let partitionItemId: string | null = null;
+        if (route.partitions) {
+          if (matched) {
+            partitionParams = matched.params as Record<string, string>;
+          } else if (route.itemMatcher) {
+            const item = route.itemMatcher(path);
+            if (item) {
+              const params = { ...(item.params as Record<string, string>) };
+              partitionItemId = params.__item ?? null;
+              delete params.__item;
+              partitionParams = params;
+            }
+          }
+        }
+
+        if (!matched && !isStorePath && !partitionParams) continue;
         if (route.method && !route.handlers.has(method) && route.method !== method) continue;
 
         const handler = route.handlers.get(method);
-        const servesByCrud = (route.list || route.record) !== null;
+        const servesByCrud = (route.list || route.record || route.partitions) !== null;
         if (!handler && !servesByCrud) continue;
 
         const draft = requestLog.begin({
@@ -372,10 +433,13 @@ export function createBrowserRuntime<TEndpoints = Record<string, unknown>>(
         const pinned = resolved.site ? pins.get(resolved.site.url, resolved.site.method) : undefined;
         const scenario = (typeof requested === 'string' ? requested : undefined) ?? pinned ?? globalPin ?? undefined;
 
+        const params = (partitionParams ?? matched?.params ?? {}) as Record<string, string>;
+        currentParams = params;
+
         const req: MockrRequest = {
           method,
           path,
-          params: (matched?.params ?? {}) as Record<string, string>,
+          params,
           query,
           headers: Object.fromEntries(request.headers.entries()),
           body,
@@ -386,6 +450,29 @@ export function createBrowserRuntime<TEndpoints = Record<string, unknown>>(
 
         if (handler) {
           result = validate(route.schemas.get(method), req) ?? (await handler(req, ctx));
+        } else if (route.partitions && partitionParams) {
+          const partition = getOrCreatePartition(route, partitionKey(partitionParams));
+          if (!partition.loaded) {
+            // A read seeds the partition; a write before any read latches
+            // ownership without loading (that write owns the store as it is).
+            if (method === 'GET' || method === 'HEAD') {
+              partition.loading ??= (async () => {
+                const seed = route.seed;
+                const value = typeof seed === 'function'
+                  ? await (seed as (r: MockrRequest, c: HandlerContext) => unknown)(req, ctx)
+                  : structuredClone(seed);
+                fillPartition(route, partition, value);
+                partition.loaded = true;
+              })().finally(() => { partition.loading = null; });
+              await partition.loading;
+            } else {
+              const seed = route.seed;
+              fillPartition(route, partition, typeof seed === 'function' ? [] : structuredClone(seed));
+              partition.loaded = true;
+            }
+          }
+
+          result = partitionCrud(route, partition, method, partitionItemId, body);
         } else {
           if (route.load && !route.loaded) {
             // The loader seeds the store once; a write before any read latches

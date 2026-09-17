@@ -88,7 +88,7 @@ API — a worker has no `localStorage`), so a reload does not undo it. A
 | Unmocked request | proxied to `proxy.target`, else 404 | goes to the network the app would have used |
 | `ctx.forward()` | proxy request from the server | the same request, unmocked, over `fetch` |
 | `dataFile`, `file`, `ws` endpoints | supported | refused at construction (no filesystem, no socket) |
-| Param'd `.data` stores | one store per resolved param-set | refused at construction (not partitioned yet) |
+| Param'd `.data` stores | one store per resolved param-set | the same, partitioned per param-set |
 | `handle.save(path)` | writes the file | throws |
 | Store lifetime | the server process | the worker, plus remembered panel choices |
 | Request log | every served request | every mocked request (unmocked ones never reach it) |
