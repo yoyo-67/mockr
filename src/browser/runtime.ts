@@ -4,8 +4,10 @@ import {
   collectScenarioSites,
   createScenarioPins,
   resolveSite,
+  siteStates,
 } from '../scenario-registry.js';
 import { parseQuery } from '../url-utils.js';
+import type { PreferenceStore, StoredPreferences } from './preferences.js';
 import type {
   EndpointDef,
   EndpointDelay,
@@ -40,6 +42,17 @@ export interface BrowserRuntimeConfig<TEndpoints = Record<string, unknown>> {
   scenarios?: Record<string, (setup: ScenarioSetup<TEndpoints>) => void>;
   /** How many served requests the panel's log keeps. Defaults to the server's 200. */
   logCapacity?: number;
+  /**
+   * Start with only these groups enabled; everything else begins disabled, so
+   * it goes to the real backend until someone turns it on in the panel. Omit
+   * to start with every group enabled.
+   */
+  onlyGroups?: readonly string[];
+  /**
+   * Where a viewer's own panel choices are remembered between loads. Omit and
+   * nothing is remembered — every load starts from the config.
+   */
+  preferences?: PreferenceStore;
 }
 
 export interface BrowserRuntime {
@@ -119,6 +132,10 @@ export function createBrowserRuntime<TEndpoints = Record<string, unknown>>(
 ): BrowserRuntime {
   const defs = [...(config.endpoints ?? []), ...(config.groups ?? []).flat()];
   const routes = buildRoutes(defs);
+  if (config.onlyGroups) {
+    const picked = new Set(config.onlyGroups);
+    for (const route of routes) route.disabled = !picked.has(route.group);
+  }
   const requestLog = createRequestLog({ capacity: config.logCapacity });
   const scenarioSites = collectScenarioSites(defs);
   const scenarioNames = collectScenarioNames(scenarioSites);
@@ -129,6 +146,73 @@ export function createBrowserRuntime<TEndpoints = Record<string, unknown>>(
   let globalFault: FaultConfig | null = null;
   let globalPin: string | null = null;
   let activeScenario: string | null = null;
+
+  const store = config.preferences;
+
+  function snapshot(): StoredPreferences {
+    return {
+      disabled: routes.filter((route) => route.disabled).map((route) => route.url),
+      globalDelay: globalDelay ?? null,
+      globalFault,
+      delays: routes
+        .filter((route) => route.delay !== undefined)
+        .map((route) => ({ url: route.url, delay: route.delay! })),
+      faults: routes
+        .filter((route) => route.fault !== undefined)
+        .map((route) => ({ url: route.url, fault: route.fault! })),
+      // Read back through the site list rather than by parsing pin keys: the
+      // key format belongs to the scenario registry, not to this snapshot.
+      pins: siteStates(scenarioSites, pins)
+        .filter((site) => site.pinned !== null)
+        .map((site) => ({ url: site.url, method: site.method, name: site.pinned! })),
+      globalPin,
+      activeScenario,
+    };
+  }
+
+  function apply(preferences: StoredPreferences): void {
+    // Stored choices always describe an older set of mocks than the one running
+    // now, so anything that no longer exists is skipped, never an error.
+    for (const url of preferences.disabled ?? []) {
+      const route = findRoute(url);
+      if (route) route.disabled = true;
+    }
+    for (const { url, delay } of preferences.delays ?? []) {
+      const route = findRoute(url);
+      if (route) route.delay = delay;
+    }
+    for (const { url, fault } of preferences.faults ?? []) {
+      const route = findRoute(url);
+      if (route) route.fault = fault;
+    }
+    for (const { url, method, name } of preferences.pins ?? []) {
+      if (scenarioSites.some((site) => site.url === url && site.method === method)) {
+        pins.set(url, method, name);
+      }
+    }
+    if (preferences.globalDelay !== null && preferences.globalDelay !== undefined) {
+      globalDelay = preferences.globalDelay;
+    }
+    globalFault = preferences.globalFault ?? null;
+    globalPin = preferences.globalPin ?? null;
+    if (preferences.activeScenario) applyScenario(preferences.activeScenario);
+  }
+
+  /**
+   * One load, awaited by the first request. A blocked or corrupt store is not
+   * worth failing a request over — it only means nothing was remembered.
+   */
+  const restored: Promise<void> = store
+    ? store
+        .load()
+        .then((preferences) => { if (preferences) apply(preferences); })
+        .catch(() => { /* nothing remembered */ })
+    : Promise.resolve();
+
+  function remember(): void {
+    if (!store) return;
+    void store.save(snapshot()).catch(() => { /* nothing remembered */ });
+  }
 
   function findRoute(url: string): Route | undefined {
     return routes.find((route) => route.url === url);
@@ -150,6 +234,7 @@ export function createBrowserRuntime<TEndpoints = Record<string, unknown>>(
     globalFault = null;
     activeScenario = null;
     requestLog.clear();
+    remember();
   }
 
   function applyScenario(name: string): void {
@@ -205,6 +290,8 @@ export function createBrowserRuntime<TEndpoints = Record<string, unknown>>(
       const panel = handlePanelRequest(request);
       if (panel) return panel;
 
+      await restored;
+
 
       const control = await handleControlRequest(request, {
         routes,
@@ -222,7 +309,11 @@ export function createBrowserRuntime<TEndpoints = Record<string, unknown>>(
         setGlobalFault: (value) => { globalFault = value; },
         reset,
       });
-      if (control) return control;
+      if (control) {
+        if (method !== 'GET' && method !== 'HEAD') remember();
+
+        return control;
+      }
 
       const query = parseQuery(request.url);
       const body = await readBody(request);
