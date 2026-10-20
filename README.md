@@ -48,6 +48,21 @@ await mockr({ port: 4000, groups: [todos] });
 
 The old `handler()` / `endpoints()` functions are deprecated in favor of `mockGroup()` — see [MIGRATION.md](./MIGRATION.md).
 
+## Temporary scenarios (agents, quick experiments)
+
+Override any response at runtime without editing a mock file — it wins over every endpoint and the proxy until you disable or delete it, survives restarts, and shows up on the control panel's Scenarios page with an on/off switch:
+
+```bash
+curl -X POST http://localhost:4000/__mockr/temp-scenarios \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"no users","source":"agent","match":{"method":"GET","path":"/api/users"},"response":{"status":200,"body":[]}}'
+
+curl -X PATCH http://localhost:4000/__mockr/temp-scenarios/<id> -H 'Content-Type: application/json' -d '{"enabled":false}'
+curl -X DELETE http://localhost:4000/__mockr/temp-scenarios/<id>
+```
+
+See [docs/site/reference/temp-scenarios.md](./docs/site/reference/temp-scenarios.md).
+
 ## Where to next
 
 - [Concepts](https://yoyo-67.github.io/mockr/concepts) — the data-driven mental model

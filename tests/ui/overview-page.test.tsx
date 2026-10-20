@@ -27,6 +27,7 @@ const BASE = {
   '/__mockr/delay': { global: 600, endpoints: [{ url: '/api/todos', method: 'ALL', delay: 250 }] },
   '/__mockr/fault': { global: null, endpoints: [{ url: '/api/todos', method: 'ALL', fault: { rate: 1, status: 500 } }] },
   '/__mockr/target': { target: 'http://localhost:8080', targets: null, enabled: true },
+  '/__mockr/temp-scenarios': { file: null, scenarios: [] },
 };
 
 describe('Overview page', () => {

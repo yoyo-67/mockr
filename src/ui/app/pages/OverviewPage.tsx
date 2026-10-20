@@ -28,6 +28,7 @@ const CONTROL_APIS: Array<{ path: string; desc: string }> = [
   { path: '/__mockr/fault', desc: 'Global + per-route fault injection' },
   { path: '/__mockr/target', desc: 'Proxy target' },
   { path: '/__mockr/state', desc: 'Scenario state' },
+  { path: '/__mockr/temp-scenarios', desc: 'Temporary scenarios created at runtime' },
 ];
 
 function Card({ label, value, sub }: { label: string; value: React.ReactNode; sub?: string }) {

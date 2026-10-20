@@ -3,6 +3,7 @@ import { api, type PanelState, type ScenarioSite } from '../api.js';
 import { Page } from '../components/Page.js';
 import { useToast } from '../components/toast.js';
 import { Badge, Button, Panel, SectionTitle, Verb } from '../components/ui.js';
+import { TempScenariosPanel } from './TempScenariosPanel.js';
 
 /**
  * Scenarios — the config-level switcher (whole data sets at once) and the
@@ -78,9 +79,11 @@ export function ScenariosPage() {
     <Page
       href="/__mockr/ui/scenarios"
       title="Scenarios"
-      subtitle="Switch whole data sets, or pin one endpoint to its own scenario."
+      subtitle="Override a route temporarily, switch whole data sets, or pin one endpoint to its own scenario."
     >
-      <Panel>
+      <TempScenariosPanel />
+
+      <Panel className="mt-3">
         <SectionTitle>Config scenarios ({state?.scenarios.length ?? 0})</SectionTitle>
         {state && state.scenarios.length > 0 ? (
           <>

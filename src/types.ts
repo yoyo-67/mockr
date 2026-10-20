@@ -324,6 +324,7 @@ export interface MockrConfig<TEndpoints = Record<string, unknown>> {
   };
   tui?: boolean;
   recorder?: { sessionsDir?: string; mocksDir?: string; serverFile?: string };
+  tempScenariosFile?: string | false;
   /**
    * Validate every served response body against its endpoint's `responseSchema`
    * and report mismatches via `onDrift`. Run with a proxy/forward route to check

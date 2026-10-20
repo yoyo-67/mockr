@@ -8,7 +8,7 @@
  * same way a dispatched one is.
  */
 
-export type RequestSource = 'mock' | 'proxy' | 'fwd' | '404' | 'fault';
+export type RequestSource = 'mock' | 'proxy' | 'fwd' | '404' | 'fault' | 'temp';
 
 export interface RequestLogEntry {
   id: string;

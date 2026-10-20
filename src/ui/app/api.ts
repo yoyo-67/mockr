@@ -49,7 +49,7 @@ export interface RequestEntry {
   query: string;
   status: number;
   durationMs: number;
-  source: 'mock' | 'proxy' | 'fwd' | '404' | 'fault';
+  source: 'mock' | 'proxy' | 'fwd' | '404' | 'fault' | 'temp';
   endpoint: string | null;
   delayMs: number | null;
   requestBody?: unknown;
@@ -68,6 +68,22 @@ export interface PanelState {
   scenarios: string[];
   activeScenario: string | null;
   requestScenario: { global: string | null; endpoints: ScenarioSite[] };
+}
+
+export interface TempScenario {
+  id: string;
+  name: string;
+  description?: string;
+  source: string;
+  createdAt: string;
+  enabled: boolean;
+  match: { method: string; path: string };
+  response: { status: number; body?: unknown; headers?: Record<string, string>; delay?: Delay };
+}
+
+export interface TempScenarioList {
+  file: string | null;
+  scenarios: TempScenario[];
 }
 
 export interface StoreState {
@@ -179,6 +195,12 @@ export const api = {
   pinScenario: (payload: { url?: string; method?: string; name: string | null }) =>
     request<unknown>('/__mockr/request-scenario', { method: 'POST', body: JSON.stringify(payload) }),
   clearPins: () => request<unknown>('/__mockr/request-scenario', { method: 'DELETE' }),
+
+  tempScenarios: () => request<TempScenarioList>('/__mockr/temp-scenarios'),
+  setTempScenarioEnabled: (id: string, enabled: boolean) =>
+    request<TempScenario>(`/__mockr/temp-scenarios/${enc(id)}`, { method: 'PATCH', body: JSON.stringify({ enabled }) }),
+  deleteTempScenario: (id: string) => request<unknown>(`/__mockr/temp-scenarios/${enc(id)}`, { method: 'DELETE' }),
+  clearTempScenarios: () => request<unknown>('/__mockr/temp-scenarios', { method: 'DELETE' }),
 };
 
 /** '250' or '100-400' → a delay the control API accepts. Throws on nonsense. */

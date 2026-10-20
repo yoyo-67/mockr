@@ -23,9 +23,12 @@ const STATE = {
   },
 };
 
+const NO_TEMP = { '/__mockr/temp-scenarios': { file: null, scenarios: [] } };
+
 describe('Scenarios page', () => {
   it('renders the config switcher with the active scenario marked', async () => {
-    stub = stubFetch({ '/__mockr/state': STATE });
+    stub = stubFetch({
+      ...NO_TEMP, '/__mockr/state': STATE });
     renderPage(<ScenariosPage />);
 
     expect(await screen.findByText('Config scenarios (2)')).toBeDefined();
@@ -34,7 +37,8 @@ describe('Scenarios page', () => {
   });
 
   it('switches a config scenario', async () => {
-    stub = stubFetch({ '/__mockr/state': STATE, 'POST /__mockr/scenario': { scenario: 'empty' } });
+    stub = stubFetch({
+      ...NO_TEMP, '/__mockr/state': STATE, 'POST /__mockr/scenario': { scenario: 'empty' } });
     renderPage(<ScenariosPage />);
     await screen.findByText('Config scenarios (2)');
 
@@ -48,7 +52,8 @@ describe('Scenarios page', () => {
   });
 
   it('sections request scenarios by group and counts the pins', async () => {
-    stub = stubFetch({ '/__mockr/state': STATE });
+    stub = stubFetch({
+      ...NO_TEMP, '/__mockr/state': STATE });
     renderPage(<ScenariosPage />);
 
     expect(await screen.findByText('Request scenarios (2 endpoints, 1 pinned)')).toBeDefined();
@@ -59,7 +64,8 @@ describe('Scenarios page', () => {
   });
 
   it('pins one endpoint to a scenario of its own', async () => {
-    stub = stubFetch({ '/__mockr/state': STATE, 'POST /__mockr/request-scenario': { requestScenario: 'down' } });
+    stub = stubFetch({
+      ...NO_TEMP, '/__mockr/state': STATE, 'POST /__mockr/request-scenario': { requestScenario: 'down' } });
     renderPage(<ScenariosPage />);
     await screen.findByText('/api/users');
 
@@ -77,7 +83,8 @@ describe('Scenarios page', () => {
   });
 
   it('clears one endpoint pin with its none button', async () => {
-    stub = stubFetch({ '/__mockr/state': STATE, 'POST /__mockr/request-scenario': { requestScenario: null } });
+    stub = stubFetch({
+      ...NO_TEMP, '/__mockr/state': STATE, 'POST /__mockr/request-scenario': { requestScenario: null } });
     renderPage(<ScenariosPage />);
     await screen.findByText('/api/users');
 
@@ -95,7 +102,8 @@ describe('Scenarios page', () => {
   });
 
   it('clears every pin at once', async () => {
-    stub = stubFetch({ '/__mockr/state': STATE, 'DELETE /__mockr/request-scenario': { requestScenario: null } });
+    stub = stubFetch({
+      ...NO_TEMP, '/__mockr/state': STATE, 'DELETE /__mockr/request-scenario': { requestScenario: null } });
     renderPage(<ScenariosPage />);
     await screen.findByText('Clear all pins');
 
@@ -110,6 +118,7 @@ describe('Scenarios page', () => {
 
   it('explains itself when nothing declares scenarios', async () => {
     stub = stubFetch({
+      ...NO_TEMP,
       '/__mockr/state': { scenarios: [], activeScenario: null, requestScenario: { global: null, endpoints: [] } },
     });
     renderPage(<ScenariosPage />);

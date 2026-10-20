@@ -39,6 +39,7 @@ import {
   groupOf,
 } from './scenario-registry.js';
 import { createDataFileWatcher } from './data-file-watcher.js';
+import { createTempScenarioStore, handleTempScenarioRoutes, DEFAULT_TEMP_SCENARIOS_FILE } from './temp-scenarios.js';
 import { lintEndpoints } from './lint.js';
 
 /**
@@ -189,6 +190,9 @@ export async function mockr<TEndpoints = Record<string, unknown>>(
   let runtimeGlobalFault: import('./types.js').FaultConfig | null = null;
   /** Ring buffer behind `/__mockr/requests` and its SSE stream. */
   const requestLog = createRequestLog();
+  const tempScenarios = await createTempScenarioStore(
+    config.tempScenariosFile === false ? null : config.tempScenariosFile ?? DEFAULT_TEMP_SCENARIOS_FILE,
+  );
   const scenarios = config.scenarios || {};
   // Per-request scenario names declared across every verb spec, in declaration
   // order. Collected from the defs (not the live endpoints) because the
@@ -1240,6 +1244,8 @@ export async function mockr<TEndpoints = Record<string, unknown>>(
       });
     }
 
+    if (await handleTempScenarioRoutes(path, method, body, res, tempScenarios)) return;
+
     // Control routes (/__mockr/*) — also catch the bare /__mockr landing path.
     if (path === '/__mockr' || path.startsWith('/__mockr/')) {
       const handled = await handleControlRoute(path, method, body, res, {
@@ -1257,10 +1263,12 @@ export async function mockr<TEndpoints = Record<string, unknown>>(
     // Matches the same logic the dispatch loop uses (URL/method/methods-verb
     // gating). Only enabled, non-WS endpoints participate — disabled endpoints
     // fall through to proxy with no artificial wait per ADR-0001.
-    let matchedDelay: import('./types.js').EndpointDelay | undefined;
+    const tempMatch = tempScenarios.find(method, path);
+    const routable = tempMatch ? [] : endpoints;
+    let matchedDelay: import('./types.js').EndpointDelay | undefined = tempMatch?.response.delay;
     let matchedFault: import('./types.js').FaultConfig | undefined;
-    let matchedEndpointUrl: string | null = null;
-    for (const ep of endpoints) {
+    let matchedEndpointUrl: string | null = tempMatch ? tempMatch.match.path : null;
+    for (const ep of routable) {
       if (ep.disabled) continue;
       if (ep.wsRuntime) continue;
       if (matchedDelay !== undefined && matchedFault !== undefined) break;
@@ -1329,10 +1337,19 @@ export async function mockr<TEndpoints = Record<string, unknown>>(
     }
 
     let handlerResult: HandlerResult | null = null;
-    let source: 'mock' | 'proxy' | '404' | 'fwd' = '404';
+    let source: 'mock' | 'proxy' | '404' | 'fwd' | 'temp' = '404';
+
+    if (tempMatch) {
+      handlerResult = {
+        status: tempMatch.response.status,
+        body: structuredClone(tempMatch.response.body),
+        headers: { ...tempMatch.response.headers, 'X-Mockr-Temp-Scenario': tempMatch.id },
+      };
+      source = 'temp';
+    }
 
     // 1. Try endpoints (first match wins)
-    for (const ep of endpoints) {
+    for (const ep of routable) {
       if (ep.disabled) continue;
 
       // Methods-map dispatch — overlays default behavior. When the request's
@@ -1541,7 +1558,7 @@ export async function mockr<TEndpoints = Record<string, unknown>>(
 
     // Contract-drift verify: check the outgoing body against the endpoint's
     // responseSchema and report mismatches. Skips raw responses.
-    if (config.verify && !('raw' in handlerResult && handlerResult.raw) && !('file' in handlerResult)) {
+    if (config.verify && source !== 'temp' && !('raw' in handlerResult && handlerResult.raw) && !('file' in handlerResult)) {
       for (const chk of verifyChecks) {
         if (chk.method !== method || !chk.matcher(path)) continue;
         const parsed = chk.schema.safeParse(handlerResult.body);
@@ -1560,7 +1577,7 @@ export async function mockr<TEndpoints = Record<string, unknown>>(
       logDraft.source = source;
       logDraft.responseBody = 'file' in handlerResult ? { file: handlerResult.path } : handlerResult.body;
     }
-    const tag = source === 'mock' ? 'mock' : source === 'proxy' ? '  ->' : source === 'fwd' ? ' fwd' : ' 404';
+    const tag = source === 'mock' ? 'mock' : source === 'temp' ? 'temp' : source === 'proxy' ? '  ->' : source === 'fwd' ? ' fwd' : ' 404';
     console.log(`  ${tag}  ${method.padEnd(6)} ${status} ${fullUrl} ${ms}ms`);
 
     // Stamp `X-Mockr-Delay` on every response that fired a route-level delay
@@ -1799,6 +1816,11 @@ export async function mockr<TEndpoints = Record<string, unknown>>(
         console.log(`\nmockr running at ${url}\n`);
         if (mockedUrls.length) { console.log(`  Mocked:`); for (const line of mockedUrls) console.log(`    ${line}`); }
         if (proxyTarget) console.log(`  Proxy:  ${proxyTarget}`);
+        const temps = tempScenarios.list();
+        if (temps.length) {
+          console.log(`  Temp scenarios (${temps.filter((t) => t.enabled).length}/${temps.length} enabled, ${tempScenarios.file}):`);
+          for (const t of temps) console.log(`    ${t.enabled ? 'on ' : 'off'} ${t.match.method.padEnd(6)} ${t.match.path} → ${t.response.status}  ${t.name}`);
+        }
         console.log();
       }
 

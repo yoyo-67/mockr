@@ -51,6 +51,7 @@ export default defineConfig({
             { text: 'WebSocket', link: '/reference/websocket' },
             { text: 'Middleware', link: '/reference/middleware' },
             { text: 'Scenarios', link: '/reference/scenarios' },
+            { text: 'Temporary scenarios', link: '/reference/temp-scenarios' },
             { text: 'Proxy & forward', link: '/reference/proxy' },
             { text: 'Verify', link: '/reference/verify' },
             { text: 'Recorder', link: '/reference/recorder' },

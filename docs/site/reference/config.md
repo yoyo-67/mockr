@@ -13,6 +13,7 @@ interface MockrConfig<E = Record<string, unknown>> {
   verify?:      boolean;
   onDrift?:     (d: DriftReport) => void;
   recorder?:    RecorderOptions;
+  tempScenariosFile?: string | false; // default '.mockr/temp-scenarios.json'
   tui?:         boolean;
   cors?:        boolean | CorsOptions; // permissive cors helper
 }
@@ -29,6 +30,7 @@ interface MockrConfig<E = Record<string, unknown>> {
 | `verify` | Validate every served body against its endpoint's `responseSchema`; mismatches go to `onDrift` and a console warning. See [Verify](/reference/verify). |
 | `onDrift` | Callback for `verify` mismatches — `({ url, method, issues })`. |
 | `recorder` | Enables the recorder + Chrome extension hand-off. See [Recorder](/reference/recorder). |
+| `tempScenariosFile` | Where [temporary scenarios](/reference/temp-scenarios) persist. Default `.mockr/temp-scenarios.json` (cwd-relative, git-ignored); `false` keeps them in memory. |
 | `tui` | Auto-launch the terminal UI on start. |
 | `cors` | Convenience flag — set `true` for permissive CORS, or pass an options object. |
 

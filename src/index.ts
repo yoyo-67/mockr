@@ -26,6 +26,7 @@ export { endpoints } from './endpoints-helper.js';
 export { mockGroup } from './mock-group.js';
 export type { MockGroup, MockGroupOptions, VerbFn, VerbSpec, PathParams, GroupBody, TypedResult } from './mock-group.js';
 export type { ScenarioSite, ScenarioSiteState } from './scenario-registry.js';
+export type { TempScenario, TempScenarioMatch, TempScenarioResponse } from './temp-scenarios.js';
 export type { DataLoader } from './mock-group.js';
 export { jsonParam, jsonArrayParam } from './query-params.js';
 export { factory } from './factory.js';

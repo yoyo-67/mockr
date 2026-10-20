@@ -11,6 +11,7 @@ Type surface and API contracts. The [tutorial](/tutorial/) is the place to start
 | [WebSocket](/reference/websocket) | `ws({...})`, `WsEndpoint`, `WsHandle`, hooks, schemas |
 | [Middleware](/reference/middleware) | `logger` / `delay` / `auth` / `errorInjection`, custom `pre` / `post` |
 | [Scenarios](/reference/scenarios) | Per-endpoint presets + named server states |
+| [Temporary scenarios](/reference/temp-scenarios) | Runtime response overrides over HTTP, persisted, toggled in the panel |
 | [Proxy & forward](/reference/proxy) | Pass-through, `ctx.forward()` mutate-then-return |
 | [Verify](/reference/verify) | `responseSchema` + `verify` / `--verify` contract-drift checks |
 | [Recorder](/reference/recorder) | Chrome extension, `recorder.mocksDir`, server file patching |

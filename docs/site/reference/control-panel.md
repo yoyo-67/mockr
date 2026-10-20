@@ -13,7 +13,7 @@ http://localhost:3000/__mockr/
 |---|---|---|
 | Overview | `/__mockr/` | Route/scenario counts, live delay, fault and proxy state, links to everything else |
 | Routes | `/__mockr/ui/routes` | Every endpoint: filter, enable/disable, per-route delay, per-route fault, edit the store |
-| Scenarios | `/__mockr/ui/scenarios` | Config scenario switcher + per-endpoint request-scenario pins |
+| Scenarios | `/__mockr/ui/scenarios` | Temporary scenarios (toggle, view body, delete), config scenario switcher, per-endpoint request-scenario pins |
 | Settings | `/__mockr/ui/settings` | Global delay, global fault injection, proxy target, reset, clear log |
 
 For sending requests and watching traffic the panel defers to what already exists:
@@ -108,6 +108,19 @@ POST /__mockr/reset                                   → same as `server.reset(
 
 `POST /__mockr/reset` restores every store, swapped handler, per-route delay and fault, scenario
 pin, and the runtime global delay/fault.
+
+### Temporary scenarios
+
+```http
+GET    /__mockr/temp-scenarios        → { file, scenarios: [...] }
+POST   /__mockr/temp-scenarios        { "name", "match": { "method", "path" }, "response": { "status", "body" } }
+PATCH  /__mockr/temp-scenarios/<id>   { "enabled": false }
+DELETE /__mockr/temp-scenarios/<id>
+DELETE /__mockr/temp-scenarios
+```
+
+Runtime response overrides that win over every endpoint while enabled, persisted to
+`.mockr/temp-scenarios.json`, untouched by a reset. See [Temporary scenarios](/reference/temp-scenarios).
 
 ### Registry and export
 

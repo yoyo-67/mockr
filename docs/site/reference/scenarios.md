@@ -105,6 +105,19 @@ GET  /__mockr/scenario                          # current name or null
 
 The HTTP control surface lets a Cypress / Playwright test flip scenarios per spec without restarting mockr.
 
+## Temporary scenarios
+
+To override a response without editing any file — from an agent, a script, or by hand — create a
+[temporary scenario](/reference/temp-scenarios) at runtime:
+
+```bash
+curl -X POST http://localhost:4000/__mockr/temp-scenarios -H 'Content-Type: application/json' \
+  -d '{"name":"no users","source":"agent","match":{"method":"GET","path":"/api/users"},"response":{"status":200,"body":[]}}'
+```
+
+It answers that method + path ahead of every endpoint until you disable or delete it, survives a
+restart, and is listed on the Scenarios page with an on/off switch.
+
 ## Reset semantics
 
 `server.reset()` (or switching to a different scenario) restores every endpoint's baseline via deep copy. `dataFile` endpoints reset to **the latest file content**, not the original — so editing the JSON between switches sticks.
